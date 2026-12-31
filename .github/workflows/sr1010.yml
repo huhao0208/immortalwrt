@@ -56,6 +56,7 @@ jobs:
           mkdir ../candidate
           cp bin/targets/zte/zx279133/*-sr1010-flash-squashfs-sysupgrade.bin ../candidate/
           python3 scripts/check-sr1010.py ../candidate/*.bin | tee ../candidate/SHA256SUMS
+          python3 scripts/check-yunxing.py ../candidate/*.bin
           cp bin/targets/zte/zx279133/*.manifest ../candidate/
           for pkg in luci-theme-yunxing luci-theme-bootstrap luci-app-package-manager luci-app-flowproxy luci-app-omcproxy luci-app-rtp2httpd luci-app-zerotier wireguard-tools luci-app-zte-fwslot; do
             grep -E "^${pkg} " ../candidate/*.manifest

@@ -1,8 +1,8 @@
 /* Keep the Bootstrap form controls, warnings and native dialogs. */
 :root{--yx:#008574;--yx-border:#dae6e4;--yx-paper:#fff;--yx-bg:#f5f8f7;--yx-ink:#183338;--yx-dim:#536e73}
 :root[data-darkmode=true]{--yx:#58d6c1;--yx-border:#34494c;--yx-paper:#18282a;--yx-bg:#101d1f;--yx-ink:#eef6f6;--yx-dim:#adc2c6}
-body.yunxing{background:var(--yx-bg);color:var(--yx-ink);font:15px/1.6 system-ui,sans-serif;padding-top:86px}
-body.yunxing>header{background:var(--yx-paper);border-bottom:1px solid var(--yx-border);display:flex;gap:16px;align-items:center;justify-content:space-between;padding:0 4%;height:66px;box-sizing:border-box;overflow:visible}
+body.yunxing{background:var(--yx-bg);color:var(--yx-ink);font:15px/1.6 system-ui,sans-serif;padding-top:0}
+body.yunxing>header{background:var(--yx-paper);border-bottom:1px solid var(--yx-border);display:flex;gap:16px;align-items:center;justify-content:space-between;padding:0 4%;height:66px;margin:0 0 24px;box-sizing:border-box;overflow:visible}
 body.yunxing header .brand,body.yunxing header summary{color:var(--yx-ink);margin:0;padding:0;text-shadow:none;white-space:nowrap;cursor:pointer}
 body.yunxing header .brand,.modal.login h4{font-weight:750}
 .yx-nav,.yx-ports,.yx-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -17,11 +17,18 @@ body.yunxing .yx-more #topmenu ul{display:block;position:static;background:none;
 body.yunxing .yx-more #topmenu ul a{color:var(--yx-dim)}
 .yx,.yx-card{box-sizing:border-box;min-width:0}
 .yx{max-width:1080px;margin:auto}
-.yx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px;align-items:start}
+.yx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px;align-items:stretch}
 .yx-card,.modal.login{border-radius:20px;padding:24px;background:var(--yx-paper);border:1px solid var(--yx-border);box-shadow:none}
 .yx>.yx-card{background:linear-gradient(145deg,color-mix(in srgb,var(--yx) 7%,var(--yx-paper)),var(--yx-paper) 68%)}
 .yx-card summary,.yx-card h3{font-size:17px;font-weight:650;cursor:pointer}
 .yx-card h3{cursor:default}
+.yx-speeds{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.yx-speeds .yx-row{display:grid;gap:2px;border:0}
+.yx-speeds b{font-size:clamp(16px,2vw,26px)}
+.yx-speeds span{color:var(--yx)}
+.yx-speeds .yx-row:last-child span{color:#6274cc}
+.yx-row small{width:100%}
+body.yunxing #maincontent{max-width:100%;box-sizing:border-box}
 .yx-card canvas{width:100%;height:96px;margin:10px 0}
 .yx-row,.yx a{border-top:1px solid var(--yx-border);padding:13px 0;overflow-wrap:anywhere}
 .yx a{display:block;color:var(--yx);font-weight:600}
@@ -32,8 +39,8 @@ body.yunxing .yx-more #topmenu ul a{color:var(--yx-dim)}
 .yx-ports span{font-size:13px;padding:6px;border-radius:8px}
 .modal.login:before{content:'云星 Max';display:block;color:var(--yx);font-weight:750;font-size:22px;margin:12px}
 @media(max-width:850px){
- body.yunxing{padding:70px 0 90px}
- body.yunxing>header{height:56px;gap:6px;position:fixed;top:0;width:100%}
+ body.yunxing{padding:70px 12px 90px}
+ body.yunxing>header{height:56px;gap:6px;position:fixed;inset:0 0 auto;width:100%}
  body.yunxing .yx-nav{position:fixed;bottom:0;left:0;right:0;background:var(--yx-paper);border-top:1px solid var(--yx-border);padding:4px 8px calc(4px + env(safe-area-inset-bottom));z-index:22}
  body.yunxing .yx-nav a{flex:1;flex-direction:column;font-size:12px;gap:2px;padding:6px 0}
  .yx-grid{grid-template-columns:1fr;gap:12px;margin-top:12px}
