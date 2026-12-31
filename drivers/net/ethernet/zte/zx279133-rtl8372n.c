@@ -38,6 +38,11 @@
 
 #include "zx279133-lan.h"
 
+/* Experimental: CPU8 is the ingress for NPU -> LAN frames. No software path. */
+static bool downlink_qos;
+module_param(downlink_qos, bool, 0444);
+MODULE_PARM_DESC(downlink_qos, "Enable SR1010 private SVID downlink QoS");
+
 #define ZX279133_XMAC0_BASE		0x140000
 #define ZX279133_XMAC_TX_CTRL		0x0000
 #define ZX279133_XMAC_RX_CTRL		0x0010
@@ -487,6 +492,7 @@ struct rtl8372n_acl_entry {
 	u32 counter_last;
 	unsigned long lastused;
 	u8 port;
+	bool downlink;
 	u8 meter;
 	u8 counter;
 	u8 port_range_count;
@@ -1176,12 +1182,23 @@ static int rtl8372n_acl_hw_init(struct zx279133_rtl8372n *priv)
 		return ret ?: -EIO;
 	for (index = 0; index < ARRAY_SIZE(rtl8372n_acl_templates); index++) {
 		value = get_unaligned_le32(&rtl8372n_acl_templates[index][4]);
+		/* Use spare L2 word 7 for SVID (same selector as template 4,
+		 * field 4). Keep both MACs and SVID in a single TCAM row.
+		 */
+		if (downlink_qos && !index)
+			value = (value & GENMASK(23, 0)) | (0x07U << 24);
 		ret = rtl8372n_write_reg(mdiodev,
 					 RTL8372N_ACL_TEMPLATE_BASE +
 					 index * RTL8372N_ACL_TEMPLATE_STRIDE,
 					 value);
 		if (ret)
 			return ret;
+		if (downlink_qos && !index) {
+			ret = rtl8372n_read_reg(mdiodev, RTL8372N_ACL_TEMPLATE_BASE,
+						&readback);
+			if (ret || readback != value)
+				return ret ?: -EIO;
+		}
 		value = get_unaligned_le32(&rtl8372n_acl_templates[index][0]);
 		ret = rtl8372n_write_reg(mdiodev,
 					 RTL8372N_ACL_TEMPLATE_BASE +
@@ -1227,12 +1244,17 @@ static int rtl8372n_acl_hw_init(struct zx279133_rtl8372n *priv)
 	       RTL8372N_USER_PORT_MASK ? 0 : -EIO;
 }
 
+/* Reserve one distinct trust profile for the internal service port only. */
+#define RTL8372N_QOS_DOWNLINK BIT(7)
+
 static u32 rtl8372n_qos_profile_value(u8 sources)
 {
 	u32 value = RTL8372N_QOS_WEIGHT_PORT << 5 |
 		    RTL8372N_QOS_WEIGHT_ACL << 15 |
 		    RTL8372N_QOS_WEIGHT_SVLAN << 20;
 
+	if (sources & RTL8372N_QOS_DOWNLINK)
+		return (16U << 15) | (4U << 20) | 8U | (1U << 5);
 	if (sources & RTL8372N_QOS_TRUST_DSCP)
 		value |= RTL8372N_QOS_WEIGHT_DSCP << 10;
 	if (sources & RTL8372N_QOS_TRUST_PCP)
@@ -1360,6 +1382,20 @@ static int rtl8372n_qos_hw_init(struct zx279133_rtl8372n *priv)
 	priv->qos_profile_ports[0] = port_mask;
 	priv->qos_profile_ports[1] = 0;
 	memset(priv->qos_port_profile, 0, sizeof(priv->qos_port_profile));
+	if (downlink_qos) {
+		u32 cpu = BIT(RTL8372N_CPU_PORT);
+
+		ret = rtl8372n_qos_profile_write(mdiodev, 1, RTL8372N_QOS_DOWNLINK);
+		if (!ret)
+			ret = rtl8372n_modify_reg(mdiodev, RTL8372N_QOS_PROFILE_SELECT,
+						  cpu, cpu);
+		if (ret)
+			return ret;
+		priv->qos_profile_sources[1] = RTL8372N_QOS_DOWNLINK;
+		priv->qos_profile_ports[0] &= ~cpu;
+		priv->qos_profile_ports[1] = cpu;
+		priv->qos_port_profile[RTL8372N_CPU_PORT] = 1;
+	}
 	memset(priv->qos_ets_handle, 0, sizeof(priv->qos_ets_handle));
 
 	return 0;
@@ -5772,8 +5808,33 @@ static void zx279133_rtl8372n_port_policer_del(struct dsa_switch *ds, int port)
 			port, ret);
 }
 
+/* Enable ACL inspection only after non-matches are permitted. */
+static int rtl8372n_downlink_enable(struct mdio_device *mdio, bool enable)
+{
+	u32 cpu = BIT(RTL8372N_CPU_PORT), value;
+	int ret;
+
+	if (enable) {
+		ret = rtl8372n_modify_reg(mdio, RTL8372N_ACL_UNMATCH_PERMIT, cpu, cpu);
+		if (ret)
+			return ret;
+		ret = rtl8372n_read_reg(mdio, RTL8372N_ACL_UNMATCH_PERMIT, &value);
+		if (ret || !(value & cpu))
+			return ret ?: -EIO;
+	}
+	ret = rtl8372n_modify_reg(mdio, RTL8372N_ACL_PORT_ENABLE,
+				  cpu, enable ? cpu : 0);
+	if (ret)
+		return ret;
+	ret = rtl8372n_read_reg(mdio, RTL8372N_ACL_PORT_ENABLE, &value);
+	if (ret || !!(value & cpu) != enable)
+		return ret ?: -EIO;
+	return 0;
+}
+
 static int rtl8372n_acl_sync(struct zx279133_rtl8372n *priv)
 {
+	bool has_downlink = false;
 	unsigned int old_count = priv->acl_hw_count;
 	unsigned int template;
 	unsigned int hw_index = 0;
@@ -5781,11 +5842,17 @@ static int rtl8372n_acl_sync(struct zx279133_rtl8372n *priv)
 	bool first;
 	int ret;
 
+	if (downlink_qos) {
+		ret = rtl8372n_downlink_enable(priv->switch_mdiodev, false);
+		if (ret)
+			return ret;
+	}
 	ret = rtl8372n_acl_port_ranges_sync(priv);
 	if (ret)
 		return ret;
 
 	for (index = 0; index < priv->acl_count; index++) {
+		has_downlink |= priv->acl[index].downlink;
 		first = true;
 		for_each_set_bit(template, &priv->acl[index].templates,
 				 RTL8372N_ACL_TEMPLATES) {
@@ -5805,6 +5872,8 @@ static int rtl8372n_acl_sync(struct zx279133_rtl8372n *priv)
 			return ret;
 	}
 	priv->acl_hw_count = hw_index;
+	if (has_downlink)
+		return rtl8372n_downlink_enable(priv->switch_mdiodev, true);
 
 	return 0;
 }
@@ -6696,6 +6765,41 @@ rtl8372n_acl_parse_match(struct flow_rule *rule,
 	return 0;
 }
 
+/* Only the SR1010 transport path is visible here, not ordinary LAN
+ * switching. No wildcard, multicast, forwarding or rewriting actions.
+ */
+static int rtl8372n_downlink_match(struct rtl8372n_acl_entry *entry,
+				    struct flow_rule *rule)
+{
+	struct rtl8372n_acl_match *match = &entry->match[0];
+	const struct flow_action_entry *act;
+	struct flow_match_eth_addrs eth;
+	int i;
+
+	if (entry->templates != BIT(0) ||
+	    !flow_rule_match_key(rule, FLOW_DISSECTOR_KEY_ETH_ADDRS))
+		return -EOPNOTSUPP;
+	flow_rule_match_eth_addrs(rule, &eth);
+	if (!is_broadcast_ether_addr(eth.mask->src) ||
+	    !is_broadcast_ether_addr(eth.mask->dst) ||
+	    !is_valid_ether_addr(eth.key->src) ||
+	    !is_valid_ether_addr(eth.key->dst) ||
+	    ether_addr_equal(eth.key->src, eth.key->dst))
+		return -EOPNOTSUPP;
+	flow_action_for_each(i, act, &rule->action) {
+		if (act->id != FLOW_ACTION_POLICE && act->id != FLOW_ACTION_PRIORITY)
+			return -EOPNOTSUPP;
+	}
+
+	entry->downlink = true;
+	match->info_data = BIT(RTL8372N_CPU_PORT) <<
+			   RTL8372N_ACL_ACTIVE_PORT_SHIFT | RTL8372N_ACL_TAG_STAG;
+	match->info_mask |= RTL8372N_ACL_TAG_STAG;
+	match->data[7] = RTL8372N_TRANSPORT_VID_BASE + entry->port;
+	match->mask[7] = VLAN_VID_MASK;
+	return 0;
+}
+
 static int
 zx279133_rtl8372n_cls_flower_add(struct dsa_switch *ds, int port,
 				 struct flow_cls_offload *cls, bool ingress)
@@ -6716,9 +6820,9 @@ zx279133_rtl8372n_cls_flower_add(struct dsa_switch *ds, int port,
 	bool replacing;
 	int ret;
 
-	if (!ingress || cls->common.chain_index) {
+	if ((!ingress && !downlink_qos) || cls->common.chain_index) {
 		NL_SET_ERR_MSG_MOD(extack,
-				   "RTL8372N ACL supports ingress chain 0 only");
+				   "RTL8372N needs chain 0 and explicit downlink support for egress");
 		return -EOPNOTSUPP;
 	}
 	if (port < RTL8372N_USER_PORT_MIN || port > RTL8372N_USER_PORT_MAX)
@@ -6731,6 +6835,11 @@ zx279133_rtl8372n_cls_flower_add(struct dsa_switch *ds, int port,
 				       extack);
 	if (ret)
 		return ret;
+	if (!ingress) {
+		ret = rtl8372n_downlink_match(&entry, rule);
+		if (ret)
+			return ret;
+	}
 	ret = rtl8372n_acl_parse_action(ds, port, rule, &entry, extack);
 	if (ret)
 		return ret;
@@ -6738,6 +6847,10 @@ zx279133_rtl8372n_cls_flower_add(struct dsa_switch *ds, int port,
 	mutex_lock(&priv->switch_mdiodev->bus->mdio_lock);
 	old_position = rtl8372n_acl_find(priv, port, cls->cookie);
 	replacing = old_position >= 0;
+	if (replacing && priv->acl[old_position].downlink != entry.downlink) {
+		ret = -EEXIST;
+		goto out_unlock;
+	}
 	if (replacing)
 		old = priv->acl[old_position];
 	if (!replacing && priv->acl_count == RTL8372N_ACL_RULES) {
@@ -6832,6 +6945,15 @@ zx279133_rtl8372n_cls_flower_add(struct dsa_switch *ds, int port,
 			priv->acl[old_position] = old;
 			priv->acl_count++;
 		}
+		if (downlink_qos) {
+			priv->acl_hw_count = max_t(unsigned int, priv->acl_hw_count,
+						  rtl8372n_acl_hw_rules(priv) +
+						  hweight_long(entry.templates));
+			priv->acl_hw_count = min_t(unsigned int, priv->acl_hw_count,
+						  RTL8372N_ACL_RULES);
+			if (rtl8372n_acl_sync(priv))
+				dev_err(ds->dev, "failed to restore ACL after update\n");
+		}
 		if (meter_allocated) {
 			__clear_bit(entry.meter, priv->acl_meter_used);
 			meter_allocated = false;
@@ -6870,12 +6992,12 @@ zx279133_rtl8372n_cls_flower_del(struct dsa_switch *ds, int port,
 	int position;
 	int ret;
 
-	if (!ingress)
+	if (!ingress && !downlink_qos)
 		return -EOPNOTSUPP;
 	mutex_lock(&priv->switch_mdiodev->bus->mdio_lock);
 	position = rtl8372n_acl_find(priv, port, cls->cookie);
-	if (position < 0) {
-		ret = position;
+	if (position < 0 || priv->acl[position].downlink != !ingress) {
+		ret = -ENOENT;
 		goto out_unlock;
 	}
 	old = priv->acl[position];
@@ -6892,6 +7014,8 @@ zx279133_rtl8372n_cls_flower_del(struct dsa_switch *ds, int port,
 		priv->acl_count++;
 		if (old.port_range_count)
 			rtl8372n_acl_port_ranges_get(priv, &priv->acl[position]);
+		if (downlink_qos && rtl8372n_acl_sync(priv))
+			dev_err(ds->dev, "failed to restore ACL after delete\n");
 	} else {
 		if (old.meter_valid)
 			__clear_bit(old.meter, priv->acl_meter_used);
@@ -6916,13 +7040,13 @@ zx279133_rtl8372n_cls_flower_stats(struct dsa_switch *ds, int port,
 	int position;
 	int ret = 0;
 
-	if (!ingress)
+	if (!ingress && !downlink_qos)
 		return -EOPNOTSUPP;
 
 	mutex_lock(&priv->switch_mdiodev->bus->mdio_lock);
 	position = rtl8372n_acl_find(priv, port, cls->cookie);
-	if (position < 0) {
-		ret = position;
+	if (position < 0 || priv->acl[position].downlink != !ingress) {
+		ret = -ENOENT;
 		goto out_unlock;
 	}
 	entry = &priv->acl[position];
