@@ -52,7 +52,7 @@ jobs:
           make -j"$(nproc)" || make -j1 V=s
       - name: Check embedded init, load addresses and NAND partition flags
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           mkdir ../rescue
           cp bin/targets/zte/zx279133/*-sr1010-initramfs.itb ../rescue/sr1010-ram-only.itb
           cd ../rescue
@@ -69,8 +69,41 @@ jobs:
           dumpimage -T flat_dt -p 1 -o ../board.dtb "$image"
           gzip -dc ../kernel.gz > ../Image
           grep -aFq 'console=ttyAMA0,115200n8 rdinit=/init' ../Image
-          grep -aFq 'export INITRAMFS=1' ../Image
-          if grep -aFq 'etc/fstools-shared-overlay' ../Image; then exit 1; fi
+          python3 - <<'PY'
+          from pathlib import Path
+          data = Path('../Image').read_bytes()
+          # Check archive entries, not path literals embedded in the fstools executable.
+          import re
+          def check_initramfs(data):
+              found = end = 0
+              for match in re.finditer(rb'070701[0-9a-fA-F]{104}', data):
+                  start = pos = match.start()
+                  if start < end or start % 4:
+                      continue
+                  entries = {}
+                  while True:
+                      if data[pos:pos+6] != b'070701':
+                          raise ValueError('Invalid initramfs record')
+                      size = int(data[pos+54:pos+62], 16)
+                      namesize = int(data[pos+94:pos+102], 16)
+                      if not 0 < namesize <= 4096:
+                          raise ValueError('Invalid filename length')
+                      name = data[pos+110:pos+110+namesize-1].lstrip(b'./')
+                      body = (pos+110+namesize+3) & ~3
+                      if name == b'TRAILER!!!':
+                          end = body
+                          break
+                      if name == b'etc/fstools-shared-overlay':
+                          raise ValueError('Shared overlay configuration present')
+                      entries[name] = data[body:body+size]
+                      pos = (body+size+3) & ~3
+                  if b'export INITRAMFS=1' in entries.get(b'init', b''):
+                      found += 1
+                      print('Verified initramfs entries:', len(entries))
+              if found != 1:
+                  raise ValueError('Expected one embedded initramfs with /init')
+          check_initramfs(data)
+          PY
           test "$(stat -c %s ../Image)" -lt $((0x88000000 - 0x80200000))
           fdtget ../board.dtb / compatible | grep -F 'zte,zx279133-sr1010'
           dtc -q -I dtb -O dts ../board.dtb > ../board.dts
