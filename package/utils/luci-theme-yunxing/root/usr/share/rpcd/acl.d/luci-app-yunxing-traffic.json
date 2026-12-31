@@ -1,0 +1,14 @@
+{
+	"luci-app-yunxing-traffic": {
+		"description": "Read sampled traffic totals and configure optional srdpi",
+		"read": {
+			"uci": [ "srdpi" ],
+			"ubus": { "file": [ "read", "stat" ], "luci": [ "getUnixtime" ] },
+			"file": {
+				"/etc/init.d/srdpi": [ "list" ],
+				"/var/run/srdpi/status.json": [ "read" ]
+			}
+		},
+		"write": { "uci": [ "srdpi" ] }
+	}
+}

@@ -55,7 +55,9 @@ body.yunxing #maincontent{max-width:100%;box-sizing:border-box}
 .sr-editor summary{padding:12px 0;cursor:pointer;font-weight:600}
 .sr-hint,.sr-policy [role=status]{line-height:1.65;color:var(--yx-dim);margin:10px 0;overflow-wrap:anywhere}
 .sr-editor [role=alert],.sr-policy [role=alert]{color:#b74731;overflow-wrap:anywhere}
-.sr-editor [hidden]{display:none}
+.yx a[hidden],.sr-editor [hidden]{display:none}
 .sr-editor .button-row{display:flex;flex-wrap:wrap;justify-content:flex-end}
 .sr-policy .yx-row{margin-top:8px}
 .yx-card .yx-row a{border:none;padding:6px 0}
+.yx-panel-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.yx-panel-title .btn{margin:0;color:var(--yx);background:none;border:0;box-shadow:none;text-shadow:none}

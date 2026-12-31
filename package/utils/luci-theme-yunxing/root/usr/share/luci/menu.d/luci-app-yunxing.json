@@ -1,0 +1,14 @@
+{
+	"admin/system/yxstorage": {
+		"title": "USB 存储",
+		"order": 48,
+		"action": { "type": "view", "path": "yunxing/storage" },
+		"depends": { "acl": [ "luci-mod-system-mounts" ] }
+	},
+	"admin/services/yxtraffic": {
+		"title": "流量分析",
+		"order": 79,
+		"action": { "type": "view", "path": "yunxing/traffic" },
+		"depends": { "acl": [ "luci-app-yunxing-traffic" ] }
+	}
+}

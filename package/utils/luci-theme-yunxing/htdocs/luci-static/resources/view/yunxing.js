@@ -23,13 +23,13 @@ function directory(tree) {
 	const grid = E('div',{class:'yx-grid'});
 	const search = E('input',{type:'search',placeholder:'搜索功能','aria-label':'搜索功能'});
 	const groups = new Map();
-	const aliases = { srpolicy:'设备 暂停 定时 QoS 限速 优先级', omcproxy:'多播 IPTV IGMP', syncdial:'多拨', network:'上网 宽带 拨号 LAN WAN IPv6 VLAN 局域网',
-		'package-manager':'安装 软件包 更新', 'zte-fwslot':'切换 槽位 原厂', nlbw:'流量 统计', zerotier:'VPN 远程' };
+	const aliases = { yxstorage:'USB 存储 挂载 硬盘 SMB 共享', yxtraffic:'深度分析 流量 采样 DPI', ksmbd:'SMB 共享', srpolicy:'设备 暂停 定时 QoS 限速 优先级', omcproxy:'多播 IPTV IGMP', syncdial:'多拨', network:'上网 宽带 拨号 LAN WAN IPv6 VLAN 局域网',
+		'package-manager':'安装 软件包 更新 LXC 容器', 'zte-fwslot':'切换 槽位 原厂', nlbw:'流量 统计', zerotier:'VPN 远程' };
 	const labels = {
 		network:'上网设置',diagnostics:'网络检测',dhcp:'地址分配 · DHCP',dns:'域名解析 · DNS',
 		routes:'路由配置',omcproxy:'电视组播',syncdial:'多线多拨',flash:'备份与恢复',
 		'zte-fwslot':'系统切换','package-manager':'软件商店与更新',admin:'密码与安全',
-		nlbw:'带宽监控', flowproxy:'代理分流',nlbw:'带宽监控',reboot:'重启设备'
+		nlbw:'基础流量统计', flowproxy:'代理分流',ksmbd:'共享目录',reboot:'重启设备'
 	};
 	const shortcuts = [];
 	for (const group of ui.menu.getChildren(tree.children.admin)) {
@@ -42,7 +42,7 @@ function directory(tree) {
 			const name = (parent !== 'status' && labels[id]) || _(item.title);
 			const link = parent === 'status' && id === 'overview' ? native()
 				: E('a',{href:children.length ? L.url('admin',parent,id) : L.url('admin',parent)},text(name));
-			if (apps && store) { shortcuts.push(link); continue; }
+			if (apps && (store || id==='yxtraffic')) { shortcuts.push({link,query:[name,aliases[id],id].join(' ').toLowerCase()}); continue; }
 			const key = apps ? '已安装的应用' : parent === 'system' || parent === 'logout' ? '系统管理'
 				: ['dhcp','dns','omcproxy','srpolicy'].includes(id) ? '局域网设置'
 				: parent === 'network' && ['network','diagnostics'].includes(id) ? '上网设置' : '高级设置';
@@ -62,11 +62,12 @@ function directory(tree) {
 			for (const match of matches) block.appendChild(match.link);
 			grid.appendChild(block);
 		}
-		empty.hidden = grid.childElementCount > 0;
+		for (const item of shortcuts) item.link.hidden = !item.query.includes(q);
+		empty.hidden = grid.childElementCount > 0 || shortcuts.some(item=>!item.link.hidden);
 	}
 	search.addEventListener('input',filter);
 	filter();
-	return E('div',{class:'yx'},[E('h2',{},apps?'应用中心':'设置'),...shortcuts,search,grid,empty]);
+	return E('div',{class:'yx'},[E('h2',{},apps?'应用中心':'设置'),...shortcuts.map(item=>item.link),search,grid,empty]);
 }
 
 // Only use the existing read-only LuCI statistics action when its menu is available.
