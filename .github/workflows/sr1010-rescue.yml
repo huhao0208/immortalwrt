@@ -1,0 +1,92 @@
+name: SR1010 read-only RAM rescue
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    defaults:
+      run:
+        working-directory: immortalwrt
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          path: immortalwrt
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          # Pin a reviewed commit from this repository’s sr1010-kernel branch.
+          ref: b30b889ded7a3d828a83b8190489a828f84a045e
+          path: linux-mainline-zte-zxslc-sr1010/linux-6.18.38
+          persist-credentials: false
+      - name: Prepare ephemeral Linux runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get update
+          sudo apt-get install -y build-essential bison clang llvm flex g++ gawk gcc-multilib g++-multilib gettext libncurses-dev libssl-dev python3-setuptools python3-pyelftools rsync swig unzip zlib1g-dev libelf-dev libbpf-dev dwarves device-tree-compiler libfuse-dev qemu-utils u-boot-tools
+          df -h .
+      - name: Prepare isolated RAM profile on the disposable runner
+        run: |
+          set -eu
+          board=target/linux/zte/zx279133
+          kernel=../linux-mainline-zte-zxslc-sr1010/linux-6.18.38
+          dts="$kernel/arch/arm64/boot/dts/zte/zx279133-sr1010.dts"
+          # Keep factory MAC cells readable but remove all writable partition overrides.
+          test "$(grep -c '/delete-property/ read-only;' "$dts")" = 4
+          sed -i '/delete-property.*read-only;/d' "$dts"
+          rm "$board/base-files/etc/fstools-shared-overlay"
+          sed -i 's|^CONFIG_CMDLINE=.*|CONFIG_CMDLINE="console=ttyAMA0,115200n8 rdinit=/init"|' "$board/config-6.18"
+          grep -Fx 'CONFIG_CMDLINE_FORCE=y' "$board/config-6.18"
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          ./scripts/configure-sr1010-initramfs.sh
+          grep -Fx 'CONFIG_TARGET_ROOTFS_INITRAMFS=y' .config
+          grep -Fx 'CONFIG_TARGET_zte_zx279133_DEVICE_zte_zxslc-sr1010=y' .config
+          if grep -E '^CONFIG_(TARGET_ROOTFS_SQUASHFS|TARGET_ROOTFS_INITRAMFS_SEPARATE)=y' .config; then exit 1; fi
+      - name: Build RAM image
+        run: |
+          make -j8 download
+          make -j"$(nproc)" || make -j1 V=s
+      - name: Check embedded init, load addresses and NAND partition flags
+        run: |
+          set -euo pipefail
+          mkdir ../rescue
+          cp bin/targets/zte/zx279133/*-sr1010-initramfs.itb ../rescue/sr1010-ram-only.itb
+          cd ../rescue
+          image=sr1010-ram-only.itb
+          dumpimage -l "$image" | tee FIT.txt
+          conf=/configurations/$(fdtget "$image" /configurations default)
+          kernel=/images/$(fdtget "$image" "$conf" kernel)
+          dt=/images/$(fdtget "$image" "$conf" fdt)
+          test "$(fdtget -tx "$image" "$kernel" load)" = 80200000
+          test "$(fdtget -tx "$image" "$kernel" entry)" = 80200000
+          test "$(fdtget "$image" "$kernel" compression)" = gzip
+          test "$(fdtget "$image" "$dt" type)" = flat_dt
+          dumpimage -T flat_dt -p 0 -o ../kernel.gz "$image"
+          dumpimage -T flat_dt -p 1 -o ../board.dtb "$image"
+          gzip -dc ../kernel.gz > ../Image
+          grep -aFq 'console=ttyAMA0,115200n8 rdinit=/init' ../Image
+          grep -aFq 'export INITRAMFS=1' ../Image
+          if grep -aFq 'etc/fstools-shared-overlay' ../Image; then exit 1; fi
+          test "$(stat -c %s ../Image)" -lt $((0x88000000 - 0x80200000))
+          fdtget ../board.dtb / compatible | grep -F 'zte,zx279133-sr1010'
+          dtc -q -I dtb -O dts ../board.dtb > ../board.dts
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          blocks = re.findall(r'partition@[a-f0-9]+\s*\{([^{}]*)', Path('../board.dts').read_text())
+          for name in ('bootloader','tags','usercfg','defcfg','firmware-slot1','firmware-slot2','Plugin'):
+              matches = [b for b in blocks if f'label = "{name}";' in b]
+              if len(matches) != 1 or 'read-only;' not in matches[0]:
+                  raise SystemExit(f'Unconfirmed read-only partition: {name}')
+              print(name, 'read-only')
+          PY
+          sha256sum "$image" > SHA256SUMS
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: sr1010-ram-rescue
+          path: rescue/
+          retention-days: 7
