@@ -20,6 +20,8 @@ for entry in listing.splitlines():
     if entry.endswith(('/etc/init.d/srdpi', '/usr/sbin/srdpi', '/etc/config/srdpi')):
         raise SystemExit('Optional sampler present in default firmware')
 checks = {
+    'lib/upgrade/platform.sh': 'zte-fwslot check-upgrade',
+    'usr/sbin/zte-fwslot': 'upgrade requires ImmortalWrt running in slot 1',
     'etc/config/fwupdate': "option repo 'huhao0208/immortalwrt'",
     'etc/init.d/fwupdate': 'config_get_bool auto_check main auto_check 0',
     'usr/sbin/fwupdate': "const DEFAULT_REPO = 'huhao0208/immortalwrt'",

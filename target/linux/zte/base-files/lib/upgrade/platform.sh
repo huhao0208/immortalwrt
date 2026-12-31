@@ -1,9 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 #
-# SR1010 sysupgrade. A vendor-format package is installed into the inactive
-# firmware slot and the vendor bootloader starts it on the next boot. The same
-# package also installs from the vendor web interface, so OpenWrt and the
-# vendor firmware can be swapped in place.
+# SR1010 upgrades replace logical slot 1 only from the sysupgrade RAM stage.
+# Slot 0 must remain available as the verified factory fallback.
 #
 # The overlay lives in the .owrt directory of the shared Plugin partition and
 # the vendor files in the rest of that partition are never touched.
@@ -11,7 +9,7 @@
 RAMFS_COPY_BIN='zte-fwslot'
 
 platform_check_image() {
-	zte-fwslot check "$1"
+	zte-fwslot check-upgrade "$1"
 }
 
 # Empty the overlay so stale files cannot shadow the new root filesystem, and
@@ -44,8 +42,8 @@ zte_reset_overlay() {
 
 platform_do_upgrade() {
 	zte-fwslot flash "$1" || {
-		v "firmware flash failed; the running slot is unchanged"
-		return 1
+		echo "Slot 1 upgrade failed. Slot 0 was not written. Check serial console." >&2
+		exit 1
 	}
 
 	zte_reset_overlay

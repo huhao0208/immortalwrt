@@ -44,7 +44,7 @@ static const char *root(void)
 static const char *map(const char *path, char *buf, size_t n)
 {
 	static const char *const prefix[] = { "/dev/mtd", "/sys/class/mtd",
-					      "/sys/firmware/zx279133" };
+					      "/sys/firmware/zx279133", "/proc/self/mounts" };
 
 	for (unsigned i = 0; i < sizeof(prefix) / sizeof(prefix[0]); i++) {
 		if (!strncmp(path, prefix[i], strlen(prefix[i]))) {
@@ -120,6 +120,11 @@ int open(const char *path, int flags, ...)
 		mode = va_arg(ap, int);
 		va_end(ap);
 	}
+	if (getenv("FAKE_PROTECT_STOCK") && !strcmp(path, "/dev/mtd1") &&
+	    (flags & O_ACCMODE) != O_RDONLY) {
+		fprintf(stderr, "unexpected writable open of factory slot\n");
+		exit(99);
+	}
 	return track(real(map(path, buf, sizeof(buf)), flags, mode), path);
 }
 int open64(const char *path, int flags, ...) __attribute__((alias("open")));
@@ -145,9 +150,9 @@ DIR *opendir(const char *path)
 	return real(map(path, buf, sizeof(buf)));
 }
 
-int ioctl(int fd, int req, ...)
+int ioctl(int fd, unsigned long req, ...)
 {
-	static int (*real)(int, int, ...);
+	static int (*real)(int, unsigned long, ...);
 	va_list ap;
 	void *arg;
 	int dev = (fd >= 0 && fd < MAXFD) ? fd_dev[fd] - 1 : -1;
@@ -196,6 +201,10 @@ int ioctl(int fd, int req, ...)
 		return 0;
 	case (unsigned)MEMERASE: {
 		struct erase_info_user *e = arg;
+		if (getenv("FAKE_ERASE_FAIL") || in_list("FAKE_STOP_AT", dev, e->start)) {
+			errno = EIO;
+			return -1;
+		}
 		static unsigned char ff[ERASESIZE];
 
 		if (!ff[0])
@@ -224,6 +233,14 @@ ssize_t write(int fd, const void *buf, size_t n)
 	if (dev >= 0 && in_list("FAKE_WRITE_FAIL", dev, lseek(fd, 0, SEEK_CUR))) {
 		errno = EIO;
 		return -1;
+	}
+	if (dev >= 0 && in_list("FAKE_CORRUPT", dev, lseek(fd, 0, SEEK_CUR))) {
+		off_t pos = lseek(fd, 0, SEEK_CUR);
+		ssize_t written = real(fd, buf, n);
+		unsigned char byte = ((const unsigned char *)buf)[0] ^ 1;
+		if (pwrite(fd, &byte, 1, pos) != 1)
+			return -1;
+		return written;
 	}
 	return real(fd, buf, n);
 }

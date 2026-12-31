@@ -2,7 +2,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=zte-fwslot
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 PKG_LICENSE:=GPL-2.0-only
 
 include $(INCLUDE_DIR)/package.mk
@@ -15,7 +15,7 @@ define Package/zte-fwslot
 endef
 
 define Package/zte-fwslot/description
-  Flash vendor-format upgrade packages to the inactive SR1010 firmware slot
+  Flash vendor-format upgrade packages to SR1010 slot 1 in RAM stage
   and select which slot the vendor bootloader starts, for OpenWrt/vendor
   dual boot on the device.
 endef

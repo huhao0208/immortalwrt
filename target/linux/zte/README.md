@@ -113,8 +113,13 @@ The vendor configuration partition stays read-only.
 
 ## Installing and switching
 
-* LuCI, System, Backup / Flash Firmware, or `sysupgrade <image>`: writes the
-  inactive slot and reboots into it.
+* This branch's running updater only replaces logical slot 1 from the RAM
+  upgrade stage. It verifies stock slot 0 read-only and checks both slots
+  before invalidating the old slot 1 header. It reads back the new payload
+  before publishing the new header. Power loss can still require serial
+  recovery. A manual switch separately rewrites the other slot's header.
+* Never deploy through a legacy alternating updater running in slot 1 if
+  preserving stock slot 0. The installed updater determines the target.
 * The vendor web interface accepts the same file: the package is unsigned, and
   the vendor flasher skips the signature check for that. On a device,
   ImmortalWrt boots afterwards, and the header the flasher wrote is intact:

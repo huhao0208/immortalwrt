@@ -7,8 +7,8 @@
  * upgrade package format, so one file installs from either the vendor web UI
  * or OpenWrt, letting the two systems swap in place on this device.
  *
- * Flashing mirrors the vendor fw_flashing program: verify the package CRCs,
- * erase the inactive slot, write the package body to good erase blocks only,
+ * An ImmortalWrt upgrade must run from a RAM root, verify the factory slot,
+ * erase only logical slot 1, write and verify the body in good blocks,
  * then write the 512-byte version header to the next good block with a serial
  * larger than any other slot. "switch" checks the other slot against the CRCs of
  * its header and then only rewrites that header with a higher serial, so the
@@ -177,7 +177,10 @@ static bool mtd_bad(struct mtd *m, uint64_t ofs)
 {
 	long long o = ofs;
 
-	return ioctl(m->fd, MEMGETBADBLOCK, &o) > 0;
+	int rc = ioctl(m->fd, MEMGETBADBLOCK, &o);
+	if (rc < 0)
+		die("MEMGETBADBLOCK");
+	return rc > 0;
 }
 
 /*
@@ -190,7 +193,7 @@ static void mtd_mark_bad(struct mtd *m, uint64_t ofs)
 	long long o = ofs;
 
 	if (ioctl(m->fd, MEMSETBADBLOCK, &o) < 0)
-		perror("  could not mark the block bad");
+		die("could not mark the block bad");
 }
 
 static int mtd_erase(struct mtd *m, uint64_t ofs)
@@ -299,7 +302,8 @@ static void region_feed(struct region *r, uint64_t pos, const uint8_t *buf,
  *
  * Returns NULL for an intact slot, otherwise what is wrong with it.
  */
-static const char *slot_verify(struct mtd *m, const uint8_t *hdr)
+static const char *slot_verify(struct mtd *m, const uint8_t *hdr,
+			       const uint8_t *expected)
 {
 	uint32_t bs = m->info.erasesize;
 	uint64_t body_len = rd32(hdr, H_FW_SIZE);
@@ -349,6 +353,11 @@ static const char *slot_verify(struct mtd *m, const uint8_t *hdr)
 			bad = "read error";
 			break;
 		}
+		/* CRC regions exclude the kernel magic and alignment padding. */
+		if (expected && memcmp(buf, expected + pos, n)) {
+			bad = "payload readback mismatch";
+			break;
+		}
 		for (int i = 0; i < 3; i++)
 			region_feed(&r[i], pos, buf, n);
 		pos += n;
@@ -376,15 +385,15 @@ static void package_load(struct package *p, const char *path)
 {
 	FILE *f = fopen(path, "rb");
 	long size;
-	uint32_t hdr_ofs, body_ofs;
+	size_t hdr_ofs, body_ofs;
 
 	if (!f)
 		die(path);
 	fseek(f, 0, SEEK_END);
 	size = ftell(f);
 	fseek(f, 0, SEEK_SET);
-	if (size < OUTER_HDR_SIZE + VER_HDR_SIZE)
-		errno = EINVAL, die("package too small");
+	if (size < OUTER_HDR_SIZE + VER_HDR_SIZE || size > 0x2900000)
+		errno = EINVAL, die("invalid package size");
 	p->data = malloc(size);
 	if (!p->data || fread(p->data, 1, size, f) != (size_t)size)
 		die("read package");
@@ -393,9 +402,10 @@ static void package_load(struct package *p, const char *path)
 
 	if (memcmp(p->data, outer_magic, 16))
 		errno = EINVAL, die("not an SR1010 upgrade package");
-	hdr_ofs = 0x14 + rd32(p->data, 0x10);
+	hdr_ofs = (size_t)OUTER_HDR_SIZE + rd32(p->data, 0x10);
 	body_ofs = hdr_ofs + VER_HDR_SIZE;
-	if (body_ofs > p->size)
+	if (hdr_ofs < OUTER_HDR_SIZE || body_ofs < hdr_ofs || body_ofs > p->size ||
+	    p->size - body_ofs < UBOOT_SIZE)
 		errno = EINVAL, die("truncated header");
 	p->hdr = p->data + hdr_ofs;
 	p->body = p->data + body_ofs;
@@ -462,16 +472,24 @@ static uint64_t write_block(struct mtd *m, uint64_t ofs, const uint8_t *buf)
  * behind by an older firmware would otherwise still look valid to the
  * bootloader and take precedence over the new one.
  */
-static void erase_slot(struct mtd *m)
+static void erase_slot(struct mtd *m, uint32_t old)
 {
-	uint32_t bs = m->info.erasesize;
+	uint32_t bs = m->info.erasesize, serial;
+	long header = slot_scan(m, &serial);
+
+	/* Invalidate the old boot choice before touching its payload. */
+	if (header < 0 || serial != old)
+		errno = EINVAL, die("slot 1 header changed");
+	if (mtd_erase(m, header) < 0)
+		die("slot 1 header erase failed");
+	if (slot_scan(m, NULL) >= 0)
+		errno = EIO, die("slot 1 still has a boot header");
 
 	for (uint64_t ofs = 0; ofs < m->info.size; ofs += bs) {
-		if (mtd_bad(m, ofs))
+		if (ofs == (uint64_t)header || mtd_bad(m, ofs))
 			continue;
 		if (mtd_erase(m, ofs) < 0)
-			fprintf(stderr, "  erase failed at %#llx\n",
-				(unsigned long long)ofs);
+			die("slot erase failed");
 	}
 }
 
@@ -485,34 +503,113 @@ static int cmd_check(const char *path)
 	return 0;
 }
 
-static int cmd_flash(const char *path)
+/* The stock upgrade path alternates slots. Never use it here: slot 0
+ * is the only factory fallback. Only explicit "switch" can change its header. */
+static void require_ram_root(void)
+{
+	FILE *fp = fopen("/proc/self/mounts", "r");
+	char *line = NULL, path[256], type[64];
+	size_t cap = 0;
+	bool ram = false;
+
+	if (!fp)
+		die("cannot verify RAM root");
+	while (getline(&line, &cap, fp) >= 0) {
+		if (sscanf(line, "%*s %255s %63s", path, type) != 2)
+			errno = EINVAL, die("invalid mount entry");
+		if (!strcmp(type, "squashfs") || !strcmp(type, "overlay") ||
+		    !strcmp(path, "/overlay") || !strcmp(path, "/rom"))
+			errno = EBUSY, die("old root still mounted");
+		if (!strcmp(path, "/"))
+			ram = !strcmp(type, "tmpfs") || !strcmp(type, "ramfs");
+	}
+	if (!feof(fp) || !ram)
+		errno = EPERM, die("flash requires sysupgrade RAM stage");
+	free(line);
+	fclose(fp);
+}
+
+static uint32_t checked_slot(struct mtd *m, int slot, int idx)
+{
+	uint8_t hdr[VER_HDR_SIZE];
+	char path[64], name[32];
+	const char *expected = slot ? "firmware-slot2" : "firmware-slot1";
+	uint32_t serial;
+	long pos;
+
+	snprintf(path, sizeof(path), "/sys/class/mtd/mtd%d/name", idx);
+	FILE *fp = fopen(path, "r");
+	if (!fp || fscanf(fp, "%31s", name) != 1 || strcmp(name, expected) ||
+	    m->info.type != MTD_NANDFLASH || m->info.size != 0x2900000 || m->info.erasesize != 0x20000 ||
+	    m->info.writesize != 2048)
+		errno = EINVAL, die("unexpected SR1010 partition layout");
+	fclose(fp);
+	pos = slot_scan(m, &serial);
+	if (pos < 0 || !serial)
+		errno = EINVAL, die("missing slot header");
+	mtd_read(m, pos, hdr, sizeof(hdr));
+	/* Factory headers can have a zero start field. Locate by MTD offset. */
+	if (strncmp((char *)hdr + H_PRODUCT, PRODUCT, sizeof(PRODUCT) - 1) ||
+	    (slot ? strncmp((char *)hdr + H_VERSION, "ImmortalWrt ", 12)
+	          : strncmp((char *)hdr + H_VERSION, "V1.", 3)) ||
+	    rd32(hdr, H_FW_SIZE) > (uint32_t)pos || !rd32(hdr, H_KERNEL_SIZE) ||
+	    !rd32(hdr, H_FS_SIZE) || slot_verify(m, hdr, NULL))
+		errno = EINVAL, die("factory / ImmortalWrt pair not verified");
+	return serial;
+}
+
+static int cmd_upgrade(const char *path, bool write_image)
 {
 	struct package p;
-	int target_slot, idx;
-	struct mtd m;
-	uint8_t hdr[VER_HDR_SIZE];
-	uint32_t bs, serial;
-	uint64_t ofs, left;
+	struct mtd factory, m;
+	const int target_slot = 1;
+	uint8_t hdr[VER_HDR_SIZE], actual[VER_HDR_SIZE];
+	uint32_t bs, serial, old, fallback;
+	uint64_t ofs, left, usable = 0;
 	const uint8_t *src;
-	int running;
 
+	if (slot_index(running_slot_offset()) != target_slot)
+		errno = EPERM, die("upgrade requires ImmortalWrt running in slot 1");
+	if (write_image)
+		require_ram_root();
 	package_load(&p, path);
+	uint32_t koff = rd32(p.hdr, H_KERNEL_FILEOFS), foff = rd32(p.hdr, H_FS_FILEOFS);
+	if (strncmp((char *)p.hdr + H_VERSION, "ImmortalWrt ", 12) ||
+	    rd32(p.hdr, 0x8c) || koff != (size_t)(p.body - p.data) + UBOOT_SIZE + KERNEL_MAGIC_SIZE ||
+	    !rd32(p.hdr, H_KERNEL_SIZE) || foff < (uint64_t)koff + rd32(p.hdr, H_KERNEL_SIZE) ||
+	    rd32(p.hdr, H_FS_SIZE) < 4 || (uint64_t)foff + rd32(p.hdr, H_FS_SIZE) != p.size ||
+	    memcmp(p.data + foff, "hsqs", 4))
+		errno = EINVAL, die("expected SR1010 ImmortalWrt squashfs image");
 
-	/* The running slot comes from the bootinfo driver; flash the other one. */
-	running = slot_index(running_slot_offset());
-	if (running < 0)
-		errno = ENODEV, die("cannot tell which slot is running");
-	target_slot = running ^ 1;
-
-	idx = mtd_find_by_offset(slot_start[target_slot]);
-	if (idx < 0)
-		errno = ENODEV, die("target slot partition not found");
-	mtd_open(&m, idx, true);
+	int stock = mtd_find_by_offset(slot_start[0]);
+	int idx = mtd_find_by_offset(slot_start[target_slot]);
+	if (stock < 0 || idx < 0 || idx == stock)
+		errno = ENODEV, die("slot partitions not identified");
+	mtd_open(&factory, stock, false);
+	fallback = checked_slot(&factory, 0, stock);
+	close(factory.fd);
+	mtd_open(&m, idx, false);
+	old = checked_slot(&m, target_slot, idx);
+	if (old <= fallback || old == UINT32_MAX)
+		errno = EINVAL, die("pending switch or serial overflow");
 	bs = m.info.erasesize;
-	if (p.body_len > m.info.size - bs)
-		errno = ENOSPC, die("package larger than slot");
+	for (ofs = 0; ofs < m.info.size; ofs += bs)
+		if (!mtd_bad(&m, ofs))
+			usable += bs;
+	if (usable < (uint64_t)p.body_len + bs)
+		errno = ENOSPC, die("insufficient good blocks in slot 1");
+	close(m.fd);
+	if (!write_image) {
+		free(p.data);
+		fprintf(stderr, "verified upgrade target: slot 1; factory slot 0 preserved\n");
+		return 0;
+	}
 
-	serial = max_serial() + 1;
+	mtd_open(&m, idx, true);
+	if (m.info.size != 0x2900000 || m.info.erasesize != bs ||
+	    mtd_sysfs_u(idx, "offset") != (long)slot_start[target_slot])
+		errno = EINVAL, die("slot 1 layout changed");
+	serial = old + 1;
 	memcpy(hdr, p.hdr, VER_HDR_SIZE);
 	wr32(hdr, H_SLOT_START, slot_start[target_slot]);
 	wr32(hdr, H_SERIAL, serial);
@@ -523,7 +620,7 @@ static int cmd_flash(const char *path)
 	fprintf(stderr, "flashing slot %d (mtd%d), serial %u, body %#x\n",
 		target_slot, idx, serial, p.body_len);
 
-	erase_slot(&m);
+	erase_slot(&m, old);
 
 	ofs = 0;
 	left = p.body_len;
@@ -542,9 +639,12 @@ static int cmd_flash(const char *path)
 			left = 0;
 		else
 			left -= bs;
-		src += bs;
+		if (left)
+			src += bs;
 	}
-	/* Version header goes in the next good block after the body. */
+	/* Publish a bootable header only after reading the payload back. */
+	if (slot_verify(&m, hdr, p.body))
+		errno = EIO, die("slot 1 payload readback failed");
 	{
 		uint8_t hdrblk[0x20000];
 
@@ -553,9 +653,12 @@ static int cmd_flash(const char *path)
 		ofs = write_block(&m, ofs, hdrblk);
 	}
 
-	/* Verify the header reads back with a valid CRC. */
-	if (slot_scan(&m, &serial) < 0)
-		errno = EIO, die("header verify failed after flash");
+	long pos = slot_scan(&m, NULL);
+	if (pos < 0 || (uint64_t)pos + bs != ofs)
+		errno = EIO, die("unexpected slot 1 header position");
+	mtd_read(&m, pos, actual, sizeof(actual));
+	if (memcmp(actual, hdr, sizeof(actual)))
+		errno = EIO, die("slot 1 header readback failed");
 
 	close(m.fd);
 	free(p.data);
@@ -590,7 +693,7 @@ static int cmd_switch(void)
 	mtd_read(&m, hpos, hdr, sizeof(hdr));
 
 	/* The bootloader does not fall back: never point it at a broken slot. */
-	why = slot_verify(&m, hdr);
+	why = slot_verify(&m, hdr, NULL);
 	if (why) {
 		fprintf(stderr, "zte-fwslot: slot %d is damaged (%s), not switching\n",
 			other, why);
@@ -721,7 +824,9 @@ int main(int argc, char **argv)
 {
 	crc_init();
 	if (argc == 3 && !strcmp(argv[1], "flash"))
-		return cmd_flash(argv[2]);
+		return cmd_upgrade(argv[2], true);
+	if (argc == 3 && !strcmp(argv[1], "check-upgrade"))
+		return cmd_upgrade(argv[2], false);
 	if (argc == 3 && !strcmp(argv[1], "check"))
 		return cmd_check(argv[2]);
 	if (argc == 2 && !strcmp(argv[1], "switch"))
@@ -733,7 +838,8 @@ int main(int argc, char **argv)
 
 	fprintf(stderr,
 		"usage: zte-fwslot check <package.bin>  verify a package without writing\n"
-		"       zte-fwslot flash <package.bin>  write package to the inactive slot\n"
+		"       zte-fwslot check-upgrade <bin>  verify package and both slots\n"
+		"       zte-fwslot flash <package.bin>  RAM stage only: replace slot 1\n"
 		"       zte-fwslot switch              check the other slot and make it the next boot\n"
 		"       zte-fwslot info [-j]           show both slots, -j as JSON\n");
 	return 1;
