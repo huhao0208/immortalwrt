@@ -1,0 +1,231 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Compile locally. Only a policy transition updates nft or touches conntrack.
+set -eu
+umask 077
+lib=/usr/libexec/srpolicy
+run=/var/run/srpolicy
+sys=/sys/class/net
+downlink=false
+if grep -qx Y /sys/module/zx279133_rtl8372n/parameters/downlink_qos 2>/dev/null; then
+	downlink=true
+fi
+mkdir -p "$run"
+case "${1:-}" in
+	watch)
+		while :; do
+			seconds=$(date +%S)
+			sleep "$((60-${seconds#0}))"
+			"$lib/apply" tick || logger -t srpolicy 'Schedule reconciliation failed'
+		done ;;
+	clear|sync|tick) ;;
+	*) exit 2 ;;
+esac
+
+report() {
+	jq -n --arg state "$1" --arg reason "$2" --argjson time "$(date +%s)" --argjson hw "$downlink" \
+		'{state:$state,reason:$reason,time:$time,download_supported:$hw,priority_supported:$hw,npu_native:false}' > "$run/status.tmp"
+	mv "$run/status.tmp" "$run/status.json"
+}
+fail() { report error "$1"; exit 1; }
+
+# One atomic transaction. An early forward hook runs before fw4 flow admission.
+# Do not touch input, output, multicast, LAN-LAN traffic or other nft tables.
+access() {
+	{
+		echo 'add table inet srpolicy'
+		echo 'delete table inet srpolicy'
+		if [ -s "$run/blocked" ]; then
+			echo 'table inet srpolicy {'
+			echo ' chain guard {'
+			echo '  type filter hook forward priority -5; policy accept;'
+			echo '  ip daddr 224.0.0.0/4 return'
+			echo '  ip6 daddr ff00::/8 return'
+			jq -r '"  iifname " + (.lan|@json) + " oifname { " + (.wan|map(@json)|join(", ")) + " } ether saddr { " + (.blocked|join(", ")) + " } counter drop"' "$run/plan"
+			echo ' }'
+			echo '}'
+		fi
+	} > "$run/rules"
+	nft -f "$run/rules" || fail access_failed
+}
+
+retire() {
+	local mac="$1" family src proto dst sport dport route dev n=0
+	ip neigh show dev "$lan" > "$run/neigh" || return 1
+	awk -v mac="$mac" 'tolower($3)==mac && $2=="lladdr" && $1~/^[0-9A-Fa-f.:]+$/ {print $1}' "$run/neigh" > "$run/addresses"
+	grep -Evq '^(fe80:|FE80:)' "$run/addresses" || return 1
+	while read -r src; do
+		case "$src" in fe80:*|FE80:*) continue;; *:*) family=ipv6;; *) family=ipv4;; esac
+		conntrack -L -f "$family" -s "$src" > "$run/ct" || return 1
+		awk -f "$lib/flows.awk" "$run/ct" > "$run/tuples"
+		while read -r proto dst sport dport; do
+			n=$((n+1))
+			[ "$n" -le 64 ] || return 1
+			route=$(ip route get "$dst" from "$src" iif "$lan") || return 1
+			dev=$(printf '%s\n' "$route" | awk '{for(i=1;i<NF;i++)if($i=="dev"){print $(i+1);exit}}')
+			[ -n "$dev" ] || return 1
+			grep -Fxq "$dev" "$run/wan" || continue
+			conntrack -D -f "$family" -p "$proto" -s "$src" -d "$dst" \
+				--sport "$sport" --dport "$dport" >/dev/null || return 1
+		done < "$run/tuples"
+	done < "$run/addresses"
+}
+
+# Reserve individual flower handles only. Never replace qdiscs or flush filters.
+inspect() {
+	tc -j filter show dev "$port" "$dir" pref "$pref" > "$run/tc" || fail tc_query_failed
+	jq -e 'type=="array"' "$run/tc" >/dev/null || fail tc_query_failed
+}
+owned() {
+	jq -e --arg mac "$srcmac" --arg gw "$dstmac" --arg handle "$handle" --arg check "${1:-}" '
+	 any(.[]; .kind=="flower" and .options.keys.src_mac==$mac and
+	 .options.keys.dst_mac==$gw and .options.skip_sw==true and
+	 (.options.handle==$handle or .options.handle==($handle|tonumber)) and
+	 ($check!="hw" or .options.in_hw==true))' "$run/tc" >/dev/null
+}
+remove_meter() {
+	inspect
+	if owned; then
+		tc filter del dev "$port" "$dir" protocol all pref "$pref" handle "$handle" flower || fail tc_remove_failed
+	else
+		jq -e 'length==0' "$run/tc" >/dev/null || fail tc_conflict
+	fi
+}
+forget_meter() {
+	awk -v row="$row" '$0!=row' "$run/owned" > "$run/next"
+	mv "$run/next" "$run/owned"
+}
+direction() {
+	# Accept previous upload-only journal entries during a local upgrade.
+	dir=${dir:-ingress}
+	pri=${pri:-0}
+	srcmac=$mac
+	dstmac=$gateway
+	if [ "$dir" = egress ]; then
+		srcmac=$gateway
+		dstmac=$mac
+	fi
+	handle=$((100000+pref))
+}
+install_filter() {
+	set -- tc filter add dev "$port" "$dir" protocol all pref "$pref" handle "$handle" \
+		flower skip_sw src_mac "$srcmac" dst_mac "$dstmac"
+	if [ "$pri" -gt 0 ]; then
+		set -- "$@" action skbedit priority "0:$pri" pipe
+	fi
+	if [ "$rate" -gt 0 ]; then
+		set -- "$@" action police rate "${rate}mbit" burst 64kb conform-exceed drop/ok
+	fi
+	"$@"
+}
+meters() {
+	local pref mac port rate gateway handle row dir pri srcmac dstmac
+	touch "$run/owned"
+	# Journal survives interrupted reloads. A missing port is not a reason to
+	# delete filters on a different port or fall back to software policing.
+	while read -r pref mac port rate gateway dir pri; do
+		row="$pref $mac $port $rate $gateway${dir:+ $dir $pri}"
+		grep -Fxq "$row" "$run/want" && continue
+		direction
+		remove_meter
+		forget_meter
+	done < "$run/owned"
+	while read -r pref mac port rate gateway dir pri; do
+		direction
+		tc qdisc show dev "$port" > "$run/qdisc" || fail tc_query_failed
+		if [ "$dir" = egress ] && grep -q '^qdisc ingress ' "$run/qdisc"; then
+			fail needs_clsact
+		fi
+		if ! grep -Eq '^qdisc (clsact|ingress) ' "$run/qdisc"; then
+			tc qdisc add dev "$port" clsact || fail clsact_failed
+		fi
+		inspect
+		row="$pref $mac $port $rate $gateway${dir:+ $dir $pri}"
+		if grep -Fxq "$row" "$run/owned"; then
+			if owned; then
+				owned hw || fail offload_unconfirmed
+				continue
+			fi
+		else
+			jq -e 'length==0' "$run/tc" >/dev/null || fail tc_conflict
+			echo "$row" >> "$run/owned"
+		fi
+		jq -e 'length==0' "$run/tc" >/dev/null || fail tc_conflict
+		install_filter || {
+			forget_meter
+			fail hardware_rejected
+		}
+		inspect
+		if ! owned hw; then
+			tc filter del dev "$port" "$dir" protocol all pref "$pref" handle "$handle" flower || fail tc_remove_failed
+			forget_meter
+			fail offload_unconfirmed
+		fi
+	done < "$run/want"
+}
+
+exec 9>"$run/lock"
+flock -w 10 9 || exit 1
+trap 'rm -f "$run/neigh" "$run/ct" "$run/addresses" "$run/tuples" "$run/net" "$run/config" "$run/tc"' EXIT
+if [ "$1" = clear ]; then
+	rm -f "$run/active"
+	: > "$run/blocked"
+	: > "$run/want"
+	if [ -e "$run/current" ]; then access; fi
+	rm -f "$run/current" "$run/previous" "$run/partial" "$run/meter_error" "$run/plan" "$run/config" "$run/net"
+	meters
+	report disabled none
+	exit
+fi
+if [ "$1" = tick ]; then
+	[ -e "$run/active" ] || exit 0
+else
+	touch "$run/active"
+fi
+ubus call uci get '{"config":"srpolicy"}' > "$run/config" || fail config_unavailable
+ubus call network.interface dump > "$run/net" || fail network_unavailable
+jq -e --slurpfile net "$run/net" --arg clock "$(date +%H:%M)" -f "$lib/plan.jq" "$run/config" > "$run/plan" || fail invalid_policy_or_network
+if [ "$downlink" != true ] && jq -e 'any(.limits[];.dir=="egress")' "$run/plan" >/dev/null; then
+	fail downlink_driver_unavailable
+fi
+lan=$(jq -r .lan "$run/plan")
+jq -r '.wan[]' "$run/plan" > "$run/wan"
+jq -r '.blocked[]' "$run/plan" > "$run/blocked"
+jq -c '{lan,wan,blocked}' "$run/plan" > "$run/key"
+if { [ "$1" = sync ] && [ -s "$run/partial" ]; } || ! cmp -s "$run/current" "$run/key" || { [ -s "$run/blocked" ] && ! nft list chain inet srpolicy guard >/dev/null 2>&1; }; then
+	touch "$run/current"
+	access
+	touch "$run/previous"
+	touch "$run/partial"
+	: > "$run/still_partial"
+	while read -r mac; do
+		if grep -Fxq "$mac" "$run/previous" && ! grep -Fxq "$mac" "$run/partial"; then continue; fi
+		retire "$mac" || echo "$mac" >> "$run/still_partial"
+	done < "$run/blocked"
+	mv "$run/still_partial" "$run/partial"
+	cp "$run/blocked" "$run/previous"
+	mv "$run/key" "$run/current"
+fi
+if [ "$1" = tick ]; then
+	[ ! -e "$run/meter_error" ] || fail check_hardware
+else
+	touch "$run/meter_error"
+	gateway=$(cat "$sys/$lan/address") || fail lan_missing
+	touch "$run/owned"
+	jq -r '.limits[] | [.mac,.port,.rate,.dir,.priority] | @tsv' "$run/plan" > "$run/limits"
+	# Keep a stable preference for every unchanged device.
+	awk -v gw="$gateway" '
+		FILENAME==ARGV[1] { slot[$2, (NF==5?"ingress":$6)]=$1; used[$1]=1; next }
+		{ if (!(($1,$4) in slot)) {
+			for (p=47000; p in used; p++) {}
+			used[p]=1; slot[$1,$4]=p
+		  }
+		  print slot[$1,$4],$1,$2,$3,gw,$4,$5
+		}' "$run/owned" "$run/limits" > "$run/want"
+	while read -r pref mac port rate gateway dir pri; do
+		[ -d "$sys/$lan/brif/$port" ] || fail wrong_lan_port
+	done < "$run/want"
+	meters
+	rm -f "$run/meter_error"
+fi
+if [ -s "$run/partial" ]; then report partial existing_connections_unconfirmed; else report applied none; fi

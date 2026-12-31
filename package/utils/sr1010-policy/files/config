@@ -1,0 +1,5 @@
+config policy 'main'
+	option enabled '0'
+	option lan 'lan'
+	list uplink 'wan'
+	list uplink 'wan6'
