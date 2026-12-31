@@ -30,4 +30,4 @@ for part in ('KERNEL', 'FS'):
     end = start + size
     check(field(part + '_CRC') == m['crc32'](data[start:end]), part + ' CRC')
 check(end == len(data) and data[start:start+4] == b'hsqs', 'squashfs')
-print(hashlib.sha256(data).hexdigest(), image.name)
+print(hashlib.sha256(data).hexdigest(), image.name, sep='  ')
