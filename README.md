@@ -22,7 +22,7 @@
 - Mesh：内置 ZTE mesh 控制器（zte-mesh），中兴 mesh 子路由可以通过有线回程加入；默认启用，下发给子路由的 Wi-Fi 默认名称 `ImmortalWrt`、密码 `00000000`，在 LuCI“网络 → 中兴组网”里修改
 - 容器：LXC（含 LuCI 管理页，开机自启 `lxc-auto`）；容器根文件系统放 USB 盘
 - 覆盖层放在 `Plugin` 分区的 `.owrt` 子目录，与原厂文件共存，恢复出厂不会删除原厂文件
-- 固件更新：每天检查一次本仓库的 GitHub 发布，有新固件时在概览页提醒，在“系统 → 固件更新”里一键下载、校验并升级；可以关闭自动检查
+- 固件更新：每天检查一次 cnjn/immortalwrt 的 GitHub 发布，有新固件时在概览页提醒，在“系统 → 固件更新”里一键下载、校验并升级；可以关闭自动检查
 - 另提供只在内存中运行的 FIT initramfs 镜像，用于调试
 
 详细说明见 [target/linux/zte/README.md](target/linux/zte/README.md)。
@@ -31,37 +31,24 @@
 > ImmortalWrt 的通用文档、软件包和其他设备支持请参考
 > [ImmortalWrt 原项目](https://github.com/immortalwrt/immortalwrt)。
 
+## 单仓维护
+
+固件基于 [cnjn v1.2.0](https://github.com/cnjn/immortalwrt/releases/tag/v1.2.0)，维护分支为 [sr1010-maint](https://github.com/huhao0208/immortalwrt/tree/sr1010-maint)。
+Linux 6.18.38 源码在同仓的 [sr1010-kernel](https://github.com/huhao0208/immortalwrt/tree/sr1010-kernel)，来自 [cnjn 的内核适配](https://github.com/cnjn/linux-mainline-zte-zxslc-sr1010/commit/5051bf5d1e656405826f57802ae416162b1c2c1f)。
+
+[测试构建](.github/workflows/sr1010.yml)固定内核提交。更新内核后，在固件分支修改工作流里的内核 ref 再编译，无需合并两条分支。云端使用校验过的 v1.2.0 镜像作为模板，原样保留其启动程序。测试包仅做结构校验，不自动发布或刷机。
+
 ## 获取源码
 
-构建需要本仓库和准备好的 ZX279133 Linux 内核仓库：
-
-- ImmortalWrt 适配仓库：<https://github.com/cnjn/immortalwrt>
-- Linux 内核仓库：<https://github.com/cnjn/linux-mainline-zte-zxslc-sr1010>
-
-建议将两个仓库克隆到同一目录下：
+以下为本地使用中兴原厂模板的编译方式。保留配置脚本要求的目录名。
 
 ```sh
 mkdir sr1010-build
 cd sr1010-build
-
-git clone --branch build --recurse-submodules \
-  https://github.com/cnjn/linux-mainline-zte-zxslc-sr1010.git
-
-git clone --branch sr1010-zx279133 \
-  https://github.com/cnjn/immortalwrt.git
+git clone --single-branch --branch sr1010-maint https://github.com/huhao0208/immortalwrt.git
+git clone --single-branch --branch sr1010-kernel https://github.com/huhao0208/immortalwrt.git linux-mainline-zte-zxslc-sr1010/linux-6.18.38
+git -C linux-mainline-zte-zxslc-sr1010/linux-6.18.38 checkout --detach 5051bf5d1e656405826f57802ae416162b1c2c1f
 ```
-
-目录结构应为：
-
-```text
-sr1010-build/
-├── immortalwrt/
-└── linux-mainline-zte-zxslc-sr1010/
-    └── linux-6.18.38/
-```
-
-请务必为内核仓库使用 `--recurse-submodules`，否则不会取得实际的
-`linux-6.18.38` 内核源码。
 
 ## 编译
 
@@ -142,7 +129,7 @@ git push
   它就地改写另一个槽的版本头而不先擦除，NAND 只能把位从 1 变 0，写进去的是新旧字节按位与的结果，
   序号不会变大、CRC2 也会错，工具却报告成功。已在实机上验证，预测的字节与实测一致。
   详细说明和实测数据见 [target/linux/zte/docs/vendor-slots.md](target/linux/zte/docs/vendor-slots.md)。
-- LuCI“系统 → 固件更新”：路由器每天检查一次本仓库的 GitHub 发布（开机几分钟后先查一次），
+- LuCI“系统 → 固件更新”：路由器每天检查一次 cnjn/immortalwrt 的 GitHub 发布（开机几分钟后先查一次），
   有新固件时概览页最上面会出现提醒，可以选择不再提醒这个版本。确认后下载镜像、
   按 GitHub 公布的 SHA-256 校验，再用 `sysupgrade` 安装。页面里可以关闭自动检查，
   也可以设置下载镜像（GitHub 的下载地址在国内经常连不上）和 HTTP 代理。命令行是 `fwupdate`。
