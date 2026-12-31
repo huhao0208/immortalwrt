@@ -16,6 +16,7 @@
 - 外部内核：Linux 6.18.38
 - Web 管理：完整 LuCI，简体中文，首次启动默认云星 Max（Yunxing），保留 Bootstrap 备用主题
 - 网络：IPv6、硬件流量卸载、WireGuard、ZeroTier、FlowProxy 分流（代理服务运行在其他设备上）
+- [上网管理与硬件 QoS](package/utils/sr1010-policy/README.md) 后端已预装，首次启动默认关闭。实验性下行驱动默认关闭。
 - 多 WAN：mwan3 负载均衡与故障切换，`luci-app-syncdial` 单线多拨（默认都不生效，配置后才起作用）
 - 组播：omcproxy（IGMPv3/MLDv2，IPv4 和 IPv6），mcfast 用 eBPF 在入口直接转发已路由的组播流（PPPoE 下约 700 Mbit/s）
 - 选装：LXC、SMB、DDNS、UPnP、网络唤醒、网页终端等不再预装，安装前请检查软件源和内核兼容性。
@@ -46,7 +47,7 @@ mkdir sr1010-build
 cd sr1010-build
 git clone --single-branch --branch sr1010-maint https://github.com/huhao0208/immortalwrt.git
 git clone --single-branch --branch sr1010-kernel https://github.com/huhao0208/immortalwrt.git linux-mainline-zte-zxslc-sr1010/linux-6.18.38
-git -C linux-mainline-zte-zxslc-sr1010/linux-6.18.38 checkout --detach 5051bf5d1e656405826f57802ae416162b1c2c1f
+git -C linux-mainline-zte-zxslc-sr1010/linux-6.18.38 checkout --detach b30b889ded7a3d828a83b8190489a828f84a045e
 ```
 
 ## 编译

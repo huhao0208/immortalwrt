@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           # Pin a reviewed commit from this repository’s sr1010-kernel branch.
-          ref: 5051bf5d1e656405826f57802ae416162b1c2c1f
+          ref: b30b889ded7a3d828a83b8190489a828f84a045e
           path: linux-mainline-zte-zxslc-sr1010/linux-6.18.38
           persist-credentials: false
       - name: Verify release template
@@ -37,6 +37,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential bison clang llvm flex g++ gawk gcc-multilib g++-multilib gettext libncurses-dev libssl-dev python3-setuptools python3-pyelftools rsync swig unzip zlib1g-dev libelf-dev libbpf-dev dwarves device-tree-compiler libfuse-dev qemu-utils
           df -h .
+      - name: Check local policy and default-off driver
+        run: |
+          kernel=../linux-mainline-zte-zxslc-sr1010/linux-6.18.38
+          grep -Fx 'static bool downlink_qos;' "$kernel/drivers/net/ethernet/zte/zx279133-rtl8372n.c"
+          grep -Fx 'CONFIG_ZTE_ZX279133_RTL8372N=y' target/linux/zte/zx279133/config-6.18
+          if grep -E '^CONFIG_CMDLINE=.*downlink_qos' target/linux/zte/zx279133/config-6.18; then exit 1; fi
+          python3 -B package/utils/sr1010-policy/tests/test_policy.py
       - name: Configure SR1010
         run: |
           sed 's|zte-mesh.git$|zte-mesh.git^327101ac0e31fbe711fb5543c5e72dab43693825|' feeds.conf.default > feeds.conf
@@ -44,6 +51,7 @@ jobs:
           ./scripts/feeds install -a
           SR1010_VENDOR_TEMPLATE="$GITHUB_WORKSPACE/base.bin" ./scripts/configure-sr1010-flash.sh
           grep -Fx 'CONFIG_TARGET_zte_zx279133=y' .config
+          grep -Fx 'CONFIG_PACKAGE_sr1010-policy=y' .config
           grep -Fx 'CONFIG_PACKAGE_luci-theme-yunxing=y' .config
           grep -Fx 'CONFIG_PACKAGE_luci-theme-bootstrap=y' .config
           if grep -Eq '^CONFIG_PACKAGE_(dae|luci-app-dae)=y' .config; then exit 1; fi
@@ -58,7 +66,7 @@ jobs:
           python3 scripts/check-sr1010.py ../candidate/*.bin | tee ../candidate/SHA256SUMS
           python3 scripts/check-yunxing.py ../candidate/*.bin
           cp bin/targets/zte/zx279133/*.manifest ../candidate/
-          for pkg in luci-theme-yunxing luci-theme-bootstrap luci-app-package-manager luci-app-flowproxy luci-app-omcproxy luci-app-rtp2httpd luci-app-zerotier wireguard-tools luci-app-zte-fwslot; do
+          for pkg in sr1010-policy kmod-sched-flower kmod-sched-act-police tc-full conntrack flock jq luci-theme-yunxing luci-theme-bootstrap luci-app-package-manager luci-app-flowproxy luci-app-omcproxy luci-app-rtp2httpd luci-app-zerotier wireguard-tools luci-app-zte-fwslot; do
             grep -E "^${pkg} " ../candidate/*.manifest
           done
           if grep -E '^(dae|luci-app-dae) ' ../candidate/*.manifest; then exit 1; fi

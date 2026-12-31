@@ -49,6 +49,20 @@ class Policy(unittest.TestCase):
         self.assertEqual(p.returncode == 0, ok, p.stderr)
         return json.loads((self.root/'run/status.json').read_text())
 
+    def test_fresh_install_disabled(self):
+        flags = [s.split() for s in (FILES/'config').read_text().splitlines()
+                 if s.strip().startswith('option enabled')]
+        self.assertEqual(flags, [['option', 'enabled', "'0'"]])
+        init = (FILES/'init').read_text().replace('/usr/libexec/srpolicy/apply','/bin/sh ./apply')
+        (self.root/'init').write_text(init)
+        subprocess.run(['/bin/sh','-ec','uci() { echo 0; }; . ./init; start_service'],
+                       cwd=self.root,env={'PATH':str(self.root)+':/usr/bin:/bin'},check=True)
+        state = json.loads((self.root/'run/status.json').read_text())
+        self.assertEqual(state['state'],'disabled')
+        self.assertFalse(state['download_supported'])
+        self.assertFalse((self.root/'run/active').exists())
+        self.assertEqual((self.root/'log').read_text().splitlines(),['flock -w 10 9'])
+
     def test_windows(self):
         self.rule.update(mode='schedule', start='22:30', end='07:00')
         for t, blocked in [('22:29', False), ('22:30', True), ('00:00', True),

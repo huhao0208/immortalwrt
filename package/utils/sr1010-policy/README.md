@@ -4,7 +4,7 @@
 
 ## 接入约定
 
-在固件构建配置中选择 `CONFIG_PACKAGE_sr1010-policy=y` 后运行 defconfig。此包默认配置关闭，未改现有镜像配置。使用系统 UCI 的 `srpolicy`，通过常规 UCI commit 和服务 reload 应用。不要向浏览器授权执行 tc、nft、conntrack 或任意命令。前端只需要本配置的 UCI 读写及单文件 `/var/run/srpolicy/status.json` 的只读权限。服务停止会清理策略。卸载前先停止并检查清理结果。
+SR1010 默认 SquashFS 构建配置已选择 `CONFIG_PACKAGE_sr1010-policy=y`。首次安装时策略关闭；保留配置升级时已有策略可能沿用。使用系统 UCI 的 `srpolicy`，通过常规 UCI commit 和服务 reload 应用。不要向浏览器授权执行 tc、nft、conntrack 或任意命令。前端只需要本配置的 UCI 读写及单文件 `/var/run/srpolicy/status.json` 的只读权限。服务停止会清理策略。卸载前先停止并检查清理结果。
 
 命名段 `policy.main` 的 enabled 为 0 或 1，lan 为逻辑网络名，uplink 为外网逻辑网络列表，默认 wan、wan6。设备段类型 device，每个独立终端一条，字段值均为字符串。
 
@@ -44,7 +44,7 @@ config device
 
 本地内核仓的 sr1010-kernel 分支基线为 5051bf5d1。未验证 NPU 26 号表的每设备下行索引、方向和计量单位，未写 NPU 表或修改微码。实验设计使用 NPU 后方的 RTL8372N 硬件。未在 SR1010 上验证它对实际快转帧的命中。
 
-1. 同仓 sr1010-kernel 的 b30b889ded7a3d828a83b8190489a828f84a045e 已包含该补丁，无需重复应用。仅从原始基线 5051bf5d1 构建时，才需在隔离的内核副本上对 kernel/sr1010-downlink.patch 做 git apply --check，成功后应用补丁。补丁不会由普通固件构建自动应用。内核内建驱动，只有测试启动参数 zx279133_rtl8372n.downlink_qos=1 才启用。若没有该能力，非零 download 或 priority 会返回 downlink_driver_unavailable，不下发本次新配置。
+1. 同仓 sr1010-kernel 的 b30b889ded7a3d828a83b8190489a828f84a045e 已包含该补丁，无需重复应用。仅从原始基线 5051bf5d1 构建时，才需在隔离的内核副本上对 kernel/sr1010-downlink.patch 做 git apply --check，成功后应用补丁。补丁不会由普通固件构建自动应用。内核内建驱动。当前 CONFIG_CMDLINE_FORCE=y，只有单独编译测试内核时在 CONFIG_CMDLINE 中显式加入 zx279133_rtl8372n.downlink_qos=1 才启用，普通构建保持关闭。若没有该能力，非零 download 或 priority 会返回 downlink_driver_unavailable，不下发本次新配置。
 2. 实验开关占用交换机第二个 QoS 信任配置，并把 L2 模板未使用的第八字段改为 SVID。下行规则从用户口 tc egress 映射到交换机 CPU8 入口，匹配网关源 MAC、终端目的 MAC、私有 SVID 59 至 62。目的为组播、缺少精确 MAC 或非限速和优先级的动作均拒绝。启用 CPU8 规则前先读回未命中放行位。规则修改期间可能短时不限速。
 3. 使用已有的严格优先级队列映射，不改根队列。高优先级持续满载可能挤占低优先级带宽。64 个计量器由双向限速共享，纯优先级规则还受 32 个计数器限制。网关发给终端的本机和跨网段流量也可能被限速。现有 ingress qdisc 与 clsact 冲突时不能添加下行，返回 needs_clsact，不替换用户队列。
 4. 测试时先只给一个终端配置 download=100，另一个终端接同一透明 AP。分别在同口、异口测试多流大包及小包，确认目标被限、同口对照不被限，NPU 仍命中。再对共享出口制造竞争，比较 priority=0、6 的吞吐及 p95 时延。不能仅凭 in_hw 判定有效。若存在串限、不命中、未匹配流量丢包或明显性能回退，立即停用服务，移除实验启动参数并用原内核复核。停止服务不释放启动时预留的信任配置。
