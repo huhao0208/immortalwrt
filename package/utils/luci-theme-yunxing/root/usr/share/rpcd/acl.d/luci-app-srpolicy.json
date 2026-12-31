@@ -1,0 +1,11 @@
+{
+	"luci-app-srpolicy": {
+		"description": "Manage SR1010 device policy and read its global status",
+		"read": {
+			"uci": [ "srpolicy" ],
+			"ubus": { "file": [ "read" ] },
+			"file": { "/var/run/srpolicy/status.json": [ "read" ] }
+		},
+		"write": { "uci": [ "srpolicy" ] }
+	}
+}

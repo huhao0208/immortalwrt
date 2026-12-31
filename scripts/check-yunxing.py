@@ -11,6 +11,10 @@ header, _ = pack['load_template'](image)
 offset, = struct.unpack_from('<I', header, pack['H_FS_FILEOFS'])
 tool = 'staging_dir/host/bin/unsquashfs4'
 checks = {
+    'usr/share/rpcd/acl.d/luci-app-srpolicy.json': '/var/run/srpolicy/status.json',
+    'usr/share/luci/menu.d/luci-app-srpolicy.json': 'admin/network/srpolicy',
+    'www/luci-static/resources/srpolicy.js': 'download_supported',
+    'www/luci-static/resources/view/srpolicy.js': 'uci-applied',
     'etc/config/srpolicy': "option enabled '0'",
     'etc/init.d/srpolicy': 'srpolicy.main.enabled',
     'usr/libexec/srpolicy/apply': 'flower skip_sw',

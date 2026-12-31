@@ -1,0 +1,11 @@
+{
+	"admin/network/srpolicy": {
+		"title": "上网管理",
+		"order": 22,
+		"action": { "type": "view", "path": "srpolicy" },
+		"depends": {
+			"acl": [ "luci-app-srpolicy" ],
+			"fs": { "/etc/config/srpolicy": "file" }
+		}
+	}
+}

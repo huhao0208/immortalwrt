@@ -1,0 +1,45 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const source = rel => fs.readFileSync(path.join(__dirname,'..',rel),'utf8');
+const resources = 'htdocs/luci-static/resources/';
+const policy = new Function('baseclass',source(resources+'srpolicy.js'))({extend:spec=>spec});
+const rule = {mac:'02:00:00:00:00:AA', mode:'schedule', start:'22:00',end:'07:00',upload:'0',download:'0',priority:'0'};
+const check = (fields,cap) => policy.validate({...rule,...fields},cap);
+assert.equal(policy.mac(rule.mac),'02:00:00:00:00:aa');
+for (const mac of ['00:00:00:00:00:00','01:00:00:00:00:aa','ff:ff:ff:ff:ff:ff','192.0.2.1','']) assert.ok(check({mac}));
+assert.equal(policy.window(rule.start,rule.end),'22:00 至 次日 07:00');
+assert.equal(check({}),'');
+assert.ok(check({start:rule.end}));
+assert.ok(check({end:'24:00'}));
+assert.equal(check({mode:'pause',start:''}),'');
+assert.equal(check({mode:'allow',upload:'2500',port:'lan4'}),'');
+for (const upload of ['-1','2501','1.5','01','1e2','']) assert.ok(check({upload,port:'lan1'}));
+for (const port of ['','lan0','wan','lan5']) assert.ok(check({upload:'1',port}));
+for (const key of ['download','priority']) {
+	const f = {[key]:'1',port:'lan1'};
+	for (const flag of [undefined,false,'true',1]) assert.ok(check(f,{[key+'_supported']:flag}));
+	assert.equal(check(f,{[key+'_supported']:true}),'');
+}
+assert.ok(check({priority:'8',port:'lan1'},{priority_supported:true}));
+const report = (state,time=100,reason='none',enabled=true) => policy.report({state,time,reason},101,{begin:99,previous:98},enabled);
+assert.match(policy.report(null,100,null,false),/未确认/);
+assert.match(policy.report({state:'applied',time:100},230,null,true),/未确认/);
+assert.match(report('disabled',100,'none',false),/已关闭/);
+assert.match(report('disabled'),/未确认/);
+assert.match(report('applied'),/尚未实测/);
+assert.match(report('partial',100,'existing_connections_unconfirmed'),/已有加速连接/);
+for (const time of [98,102,null]) assert.match(report('applied',time),/未确认/);
+for (const reason of ['wrong_lan_port','tc_conflict','hardware_rejected','offload_unconfirmed','downlink_driver_unavailable'])
+	assert.ok(report('error',100,reason).includes(reason));
+const acl=JSON.parse(source('root/usr/share/rpcd/acl.d/luci-app-srpolicy.json'))['luci-app-srpolicy'];
+assert.deepEqual(acl.write,{uci:['srpolicy']});
+assert.deepEqual(acl.read,{uci:['srpolicy'],ubus:{file:['read']},file:{'/var/run/srpolicy/status.json':['read']}});
+const route=JSON.parse(source('root/usr/share/luci/menu.d/luci-app-srpolicy.json'))['admin/network/srpolicy'];
+assert.deepEqual(route.depends.acl,['luci-app-srpolicy']);
+assert.equal(route.action.path,'srpolicy');
+const view=source(resources+'view/srpolicy.js');
+assert.doesNotMatch(view,/fs\.(exec|write|remove)/);
+assert.match(view,/ui\.changes\.apply\(true\)/);
+console.log('Policy validation, status and ACL tests passed');

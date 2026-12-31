@@ -48,3 +48,14 @@ body.yunxing #maincontent{max-width:100%;box-sizing:border-box}
  .yx-ports{gap:4px}
  .yx-more{margin-left:auto}
 }
+.sr-policy .yx-card + .yx-card{margin-top:16px}
+.sr-policy .btn,.sr-editor .btn{margin:6px 8px 6px 0;min-height:40px}
+.sr-editor label{display:block;margin:12px 0}
+.sr-editor input:not([type=checkbox]),.sr-editor select{display:block;width:100%;min-height:42px;box-sizing:border-box;margin-top:4px}
+.sr-editor summary{padding:12px 0;cursor:pointer;font-weight:600}
+.sr-hint,.sr-policy [role=status]{line-height:1.65;color:var(--yx-dim);margin:10px 0;overflow-wrap:anywhere}
+.sr-editor [role=alert],.sr-policy [role=alert]{color:#b74731;overflow-wrap:anywhere}
+.sr-editor [hidden]{display:none}
+.sr-editor .button-row{display:flex;flex-wrap:wrap;justify-content:flex-end}
+.sr-policy .yx-row{margin-top:8px}
+.yx-card .yx-row a{border:none;padding:6px 0}

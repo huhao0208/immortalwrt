@@ -4,6 +4,7 @@
 'require poll';
 'require rpc';
 'require fs';
+'require srpolicy';
 
 const section = new URLSearchParams(location.search).get('yx') || 'home';
 const read = (object,method) => rpc.declare({ object, method });
@@ -22,7 +23,7 @@ function directory(tree) {
 	const grid = E('div',{class:'yx-grid'});
 	const search = E('input',{type:'search',placeholder:'搜索功能','aria-label':'搜索功能'});
 	const groups = new Map();
-	const aliases = { omcproxy:'多播 IPTV IGMP', syncdial:'多拨', network:'上网 宽带 拨号 LAN WAN IPv6 VLAN 局域网',
+	const aliases = { srpolicy:'设备 暂停 定时 QoS 限速 优先级', omcproxy:'多播 IPTV IGMP', syncdial:'多拨', network:'上网 宽带 拨号 LAN WAN IPv6 VLAN 局域网',
 		'package-manager':'安装 软件包 更新', 'zte-fwslot':'切换 槽位 原厂', nlbw:'流量 统计', zerotier:'VPN 远程' };
 	const labels = {
 		network:'上网设置',diagnostics:'网络检测',dhcp:'地址分配 · DHCP',dns:'域名解析 · DNS',
@@ -43,7 +44,7 @@ function directory(tree) {
 				: E('a',{href:children.length ? L.url('admin',parent,id) : L.url('admin',parent)},text(name));
 			if (apps && store) { shortcuts.push(link); continue; }
 			const key = apps ? '已安装的应用' : parent === 'system' || parent === 'logout' ? '系统管理'
-				: ['dhcp','dns','omcproxy'].includes(id) ? '局域网设置'
+				: ['dhcp','dns','omcproxy','srpolicy'].includes(id) ? '局域网设置'
 				: parent === 'network' && ['network','diagnostics'].includes(id) ? '上网设置' : '高级设置';
 			if (!groups.has(key)) groups.set(key,[]);
 			groups.get(key).push({link,query:[name,aliases[id],_(item.title),id,parent,_(group.title),key].join(' ').toLowerCase()});
@@ -99,7 +100,7 @@ async function readClients() {
 	return list.sort((a,b)=>(b.rates?.[0]??-1)-(a.rates?.[0]??-1));
 }
 
-function clientView(full) {
+function clientView(full, policy) {
 	const panel = card(full?'设备列表':'连接设备');
 	const results = E('div'), status = E('small');
 	const input = E('input',{type:'search',placeholder:'搜索名称、IP 或 MAC','aria-label':'搜索设备'});
@@ -117,6 +118,10 @@ function clientView(full) {
 		for (const d of filtered.slice(0,full?filtered.length:4)) {
 			const entry = row(d.hostname || d.macaddr || '未命名设备',d.rates ? d.rates.map(v=>v.toFixed(2)).join(' / ') : measured?'—':d.ipaddr);
 			if (full) entry.appendChild(E('small',{},text([measured?d.ipaddr:null,d.macaddr].filter(Boolean).join(' · '))));
+			const mac = srpolicy.mac(d.macaddr);
+			if (full && policy && mac) {
+				entry.appendChild(E('a',{href:L.url('admin','network','srpolicy')+'?mac='+encodeURIComponent(mac)},policy.readonly?'查看规则':'上网管理'));
+			}
 			results.appendChild(entry);
 		}
 		if (!filtered.length) results.append(q?'没有匹配的设备':'暂无租约');
@@ -191,7 +196,10 @@ function home() {
 
 return view.extend({
 	async render() {
-		if (section==='devices') return clientView(true);
+		if (section==='devices') {
+			const policy = (await ui.menu.load()).children.admin?.children?.network?.children?.srpolicy;
+			return clientView(true,policy?.satisfied ? policy : null);
+		}
 		if (section==='settings'||section==='apps') return directory(await ui.menu.load());
 		return home();
 	},
