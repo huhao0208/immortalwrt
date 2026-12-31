@@ -1,0 +1,61 @@
+name: SR1010 test build
+on:
+  push:
+    branches: [sr1010-maint]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    defaults:
+      run:
+        working-directory: immortalwrt
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: immortalwrt
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: huhao0208/linux-mainline-zte-zxslc-sr1010
+          ref: 5051bf5d1e656405826f57802ae416162b1c2c1f
+          path: linux-mainline-zte-zxslc-sr1010/linux-6.18.38
+          persist-credentials: false
+      - name: Verify release template
+        run: |
+          curl --retry 4 -fL https://github.com/cnjn/immortalwrt/releases/download/v1.2.0/sr1010-owrt-r38045-5996412461.bin -o ../base.bin
+          echo "9c09b6677047f8772a3fd044cbfc52bfca2bb1bfaef780fdb2b8b7f4e167b2c5  ../base.bin" | sha256sum -c -
+          python3 scripts/check-sr1010.py ../base.bin
+          # The verified release already contains the patched loader. Copy it unchanged.
+          sed -i 's/IMAGES := sysupgrade.bin sysupgrade-stock-uboot.bin$/IMAGES := sysupgrade.bin/;s/sr1010-firmware --patch-uboot$/sr1010-firmware/' target/linux/zte/image/Makefile
+      - name: Prepare ephemeral Linux runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get update
+          sudo apt-get install -y build-essential bison clang llvm flex g++ gawk gcc-multilib g++-multilib gettext libncurses-dev libssl-dev python3-setuptools python3-pyelftools rsync swig unzip zlib1g-dev libelf-dev libbpf-dev dwarves device-tree-compiler libfuse-dev qemu-utils
+          df -h .
+      - name: Configure SR1010
+        run: |
+          sed 's|zte-mesh.git$|zte-mesh.git^327101ac0e31fbe711fb5543c5e72dab43693825|' feeds.conf.default > feeds.conf
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          SR1010_VENDOR_TEMPLATE="$GITHUB_WORKSPACE/base.bin" ./scripts/configure-sr1010-flash.sh
+          grep -Fx 'CONFIG_TARGET_zte_zx279133=y' .config
+      - name: Compile
+        run: |
+          make -j8 download
+          make -j"$(nproc)" || make -j1 V=s
+      - name: Validate candidate
+        run: |
+          mkdir ../candidate
+          cp bin/targets/zte/zx279133/*-sr1010-flash-squashfs-sysupgrade.bin ../candidate/
+          python3 scripts/check-sr1010.py ../candidate/*.bin | tee ../candidate/SHA256SUMS
+          cp bin/targets/zte/zx279133/*.manifest ../candidate/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sr1010-untested
+          path: candidate/
+          retention-days: 7
