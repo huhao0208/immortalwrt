@@ -10,7 +10,23 @@ pack = runpy.run_path('target/linux/zte/mkfw/sr1010-mkfw.py')
 header, _ = pack['load_template'](image)
 offset, = struct.unpack_from('<I', header, pack['H_FS_FILEOFS'])
 tool = 'staging_dir/host/bin/unsquashfs4'
+# Inspect the actual rootfs, including symlinks created during package install.
+listing = subprocess.check_output([tool, '-offset', str(offset), '-ls', image], text=True)
+for entry in listing.splitlines():
+    if '/etc/rc.d/S' in entry and entry.endswith('ksmbd'):
+        raise SystemExit('SMB must not start automatically')
+    if '/etc/modules.d/' in entry and entry.endswith('ksmbd'):
+        raise SystemExit('SMB module must load only on demand')
+    if entry.endswith(('/etc/init.d/srdpi', '/usr/sbin/srdpi', '/etc/config/srdpi')):
+        raise SystemExit('Optional sampler present in default firmware')
 checks = {
+    'usr/share/luci/menu.d/luci-app-yunxing.json': 'admin/system/yxstorage',
+    'usr/share/rpcd/acl.d/luci-app-yunxing-traffic.json': '/var/run/srdpi/status.json',
+    'www/luci-static/resources/yunxing-storage.js': 'guest_ok',
+    'www/luci-static/resources/view/yunxing/storage.js': "init('ksmbd','start')",
+    'www/luci-static/resources/view/yunxing/traffic.js': '/var/run/srdpi/status.json',
+    'etc/config/ksmbd': 'config globals',
+    'etc/init.d/ksmbd': 'modprobe ksmbd',
     'usr/share/rpcd/acl.d/luci-app-srpolicy.json': '/var/run/srpolicy/status.json',
     'usr/share/luci/menu.d/luci-app-srpolicy.json': 'admin/network/srpolicy',
     'www/luci-static/resources/srpolicy.js': 'download_supported',
@@ -34,6 +50,10 @@ checks = {
 }
 for path, marker in checks.items():
     content = subprocess.check_output([tool, '-offset', str(offset), '-cat', image, path])
+    if path == 'etc/config/ksmbd' and any(
+            line.strip().split()[:1] == [b'config'] and line.strip().split()[1:] != [b'globals']
+            for line in content.splitlines()):
+        raise SystemExit('Unexpected preconfigured SMB share')
     if path == 'etc/config/srpolicy':
         defaults = Path('package/utils/sr1010-policy/files/config').read_bytes()
         if content != defaults or [s.strip() for s in content.splitlines() if b'enabled' in s] != [marker.encode()]:

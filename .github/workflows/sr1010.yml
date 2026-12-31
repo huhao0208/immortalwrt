@@ -52,6 +52,8 @@ jobs:
           SR1010_VENDOR_TEMPLATE="$GITHUB_WORKSPACE/base.bin" ./scripts/configure-sr1010-flash.sh
           grep -Fx 'CONFIG_TARGET_zte_zx279133=y' .config
           grep -Fx 'CONFIG_PACKAGE_sr1010-policy=y' .config
+          grep -Fx 'CONFIG_PACKAGE_luci-app-ksmbd=y' .config
+          grep -Fx 'CONFIG_PACKAGE_sr1010-dpi=m' .config
           grep -Fx 'CONFIG_PACKAGE_luci-theme-yunxing=y' .config
           grep -Fx 'CONFIG_PACKAGE_luci-theme-bootstrap=y' .config
           if grep -Eq '^CONFIG_PACKAGE_(dae|luci-app-dae)=y' .config; then exit 1; fi
@@ -66,10 +68,25 @@ jobs:
           python3 scripts/check-sr1010.py ../candidate/*.bin | tee ../candidate/SHA256SUMS
           python3 scripts/check-yunxing.py ../candidate/*.bin
           cp bin/targets/zte/zx279133/*.manifest ../candidate/
-          for pkg in sr1010-policy kmod-sched-flower kmod-sched-act-police tc-full conntrack flock jq luci-theme-yunxing luci-theme-bootstrap luci-app-package-manager luci-app-flowproxy luci-app-omcproxy luci-app-rtp2httpd luci-app-zerotier wireguard-tools luci-app-zte-fwslot; do
+          for pkg in ksmbd-server kmod-fs-ksmbd luci-app-ksmbd block-mount kmod-usb-storage nlbwmon luci-app-nlbwmon sr1010-policy kmod-sched-flower kmod-sched-act-police tc-full conntrack flock jq luci-theme-yunxing luci-theme-bootstrap luci-app-package-manager luci-app-flowproxy luci-app-omcproxy luci-app-rtp2httpd luci-app-zerotier wireguard-tools luci-app-zte-fwslot; do
             grep -E "^${pkg} " ../candidate/*.manifest
           done
-          if grep -E '^(dae|luci-app-dae) ' ../candidate/*.manifest; then exit 1; fi
+          if grep -E '^(dae|luci-app-dae|ksmbd-hotplug|wsdd2|liblxc|lxc(-[^ ]+)?|luci-app-lxc|sr1010-dpi|libndpi) ' ../candidate/*.manifest; then exit 1; fi
+      - name: Collect optional LAN analysis packages
+        run: |
+          mkdir ../optional-dpi
+          shopt -s nullglob
+          for pkg in sr1010-dpi libndpi libpcap1; do
+            files=(bin/packages/*/*/"${pkg}"-[0-9]*.apk bin/targets/zte/zx279133/packages/"${pkg}"-[0-9]*.apk)
+            test "${#files[@]}" -eq 1 && test -f "${files[0]}" || exit 1
+            cp "${files[0]}" ../optional-dpi/
+          done
+          (cd ../optional-dpi && sha256sum *.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sr1010-optional-dpi
+          path: optional-dpi/
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: sr1010-untested

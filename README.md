@@ -20,7 +20,8 @@
 - 多 WAN：mwan3 负载均衡与故障切换，`luci-app-syncdial` 单线多拨（默认都不生效，配置后才起作用）
 - 组播：omcproxy（IGMPv3/MLDv2，IPv4 和 IPv6），mcfast 用 eBPF 在入口直接转发已路由的组播流（PPPoE 下约 700 Mbit/s）
 - 设备 → 上网管理可为单个 MAC 设置暂停时段或实验性硬件限速。设置 → 局域网设置 → 上网管理控制总开关，首次安装默认关闭。详见[使用与验证](package/utils/luci-theme-yunxing/README.md)。
-- 选装：LXC、SMB、DDNS、UPnP、网络唤醒、网页终端等不再预装，安装前请检查软件源和内核兼容性。
+- USB 文件共享预装 ksmbd，默认不开机启动、不自动共享。基础统计沿用 nlbwmon。[本地流量分析](package/utils/sr1010-dpi/README.md) 单独生成可选安装包，安装后默认关闭。
+- 选装：LXC、DDNS、UPnP、网络唤醒、网页终端等不再预装，安装前请检查软件源和内核兼容性。
 - Mesh：内置 ZTE mesh 控制器（zte-mesh），中兴 mesh 子路由可以通过有线回程加入；默认启用，下发给子路由的 Wi-Fi 默认名称 `ImmortalWrt`、密码 `00000000`，在 LuCI“网络 → 中兴组网”里修改
 - 覆盖层放在 `Plugin` 分区的 `.owrt` 子目录，与原厂文件共存，恢复出厂不会删除原厂文件
 - 固件更新：每天检查一次 cnjn/immortalwrt 的 GitHub 发布，有新固件时在概览页提醒，在“系统 → 固件更新”里一键下载、校验并升级；可以关闭自动检查

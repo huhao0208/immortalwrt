@@ -373,7 +373,8 @@ define KernelPackage/fs-ksmbd
 	CONFIG_SMB_SERVER_KERBEROS5=n
   FILES:= \
 	 $(LINUX_DIR)/fs/smb/server/ksmbd.ko
-  AUTOLOAD:=$(call AutoLoad,41,ksmbd)
+  # SR1010: ksmbd.init loads the module on demand after the user enables sharing.
+  AUTOLOAD:=$(if $(CONFIG_TARGET_zte_zx279133),,$(call AutoLoad,41,ksmbd))
 endef
 
 define KernelPackage/fs-ksmbd/description

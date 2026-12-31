@@ -103,7 +103,7 @@ define prepare_rootfs
 		fi; \
 		for script in ./etc/init.d/*; do \
 			grep '#!/bin/sh /etc/rc.common' $$script >/dev/null || continue; \
-			if ! echo " $(3) " | grep -q " $$(basename $$script) "; then \
+			if ! echo " $(3) $(if $(CONFIG_TARGET_zte_zx279133),ksmbd) " | grep -q " $$(basename $$script) "; then \
 				IPKG_INSTROOT=$(1) $$(command -v bash) ./etc/rc.common $$script enable; \
 				echo "Enabling" $$(basename $$script); \
 			else \
