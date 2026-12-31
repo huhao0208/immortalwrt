@@ -1,11 +1,11 @@
 #!/bin/sh
-# Make Bootstrap the default LuCI theme, once. The theme packages' own scripts
-# (30_luci-theme-*) run first, and Argon's makes itself the default on a fresh
-# configuration. The marker keeps a theme picked later in LuCI across upgrades.
-
-uci -q get luci.main.zx279133_theme >/dev/null && exit 0
-uci -q get luci.themes.Bootstrap >/dev/null &&
-	uci -q set luci.main.mediaurlbase=/luci-static/bootstrap
+# Preserve explicit choices on upgrade unless that theme is no longer present.
+current=$(uci -q get luci.main.mediaurlbase)
+if uci -q get luci.main.zx279133_theme >/dev/null &&
+   [ -f "/usr/share/ucode/luci/template/themes/${current##*/}/header.ut" ]; then
+    exit 0
+fi
+theme=$(uci -q get luci.themes.Yunxing || uci -q get luci.themes.Bootstrap) || exit 1
+uci -q set luci.main.mediaurlbase="$theme"
 uci -q set luci.main.zx279133_theme=1
 uci -q commit luci
-exit 0

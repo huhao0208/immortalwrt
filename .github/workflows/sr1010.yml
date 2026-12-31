@@ -44,6 +44,9 @@ jobs:
           ./scripts/feeds install -a
           SR1010_VENDOR_TEMPLATE="$GITHUB_WORKSPACE/base.bin" ./scripts/configure-sr1010-flash.sh
           grep -Fx 'CONFIG_TARGET_zte_zx279133=y' .config
+          grep -Fx 'CONFIG_PACKAGE_luci-theme-yunxing=y' .config
+          grep -Fx 'CONFIG_PACKAGE_luci-theme-bootstrap=y' .config
+          if grep -Eq '^CONFIG_PACKAGE_(dae|luci-app-dae)=y' .config; then exit 1; fi
       - name: Compile
         run: |
           make -j8 download
@@ -54,6 +57,10 @@ jobs:
           cp bin/targets/zte/zx279133/*-sr1010-flash-squashfs-sysupgrade.bin ../candidate/
           python3 scripts/check-sr1010.py ../candidate/*.bin | tee ../candidate/SHA256SUMS
           cp bin/targets/zte/zx279133/*.manifest ../candidate/
+          for pkg in luci-theme-yunxing luci-theme-bootstrap luci-app-package-manager luci-app-flowproxy luci-app-omcproxy luci-app-rtp2httpd luci-app-zerotier wireguard-tools luci-app-zte-fwslot; do
+            grep -E "^${pkg} " ../candidate/*.manifest
+          done
+          if grep -E '^(dae|luci-app-dae) ' ../candidate/*.manifest; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: sr1010-untested

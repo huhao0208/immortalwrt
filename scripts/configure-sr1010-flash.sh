@@ -38,6 +38,7 @@ if [ -f .config ]; then
 	echo "saved previous configuration as tmp/.config.before-sr1010"
 fi
 
+python3 scripts/prepare-yunxing.py
 cp configs/zte_zx279133_sr1010_squashfs.config .config
 printf 'CONFIG_EXTERNAL_KERNEL_TREE="%s"\n' "$KERNEL_TREE" >> .config
 printf 'CONFIG_SR1010_VENDOR_TEMPLATE="%s"\n' "$SR1010_VENDOR_TEMPLATE" >> .config

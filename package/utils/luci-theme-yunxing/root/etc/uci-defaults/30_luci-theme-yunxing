@@ -1,0 +1,2 @@
+#!/bin/sh
+uci -q set luci.themes.Yunxing='/luci-static/yunxing' && uci -q commit luci

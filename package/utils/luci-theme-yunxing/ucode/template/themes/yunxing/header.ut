@@ -1,0 +1,2 @@
+{% include('themes/bootstrap/header', { media: '/luci-static/bootstrap' }) %}
+<link rel="stylesheet" href="/luci-static/yunxing/style.css">

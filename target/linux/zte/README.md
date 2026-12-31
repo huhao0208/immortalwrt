@@ -42,7 +42,7 @@ built into the kernel from a path relative to the kernel tree:
 <dir>/linux-mainline-zte-zxslc-sr1010/linux-6.18.38
 ```
 
-dae builds its eBPF programs with the host `clang`, which needs the BPF target,
+mcfast builds its eBPF programs with the host `clang`, which needs the BPF target,
 so install clang and LLVM on the build host. Then, from the ImmortalWrt root:
 
 ```sh
@@ -64,7 +64,7 @@ A slot is 41 MiB. The U-Boot, the kernel, the version header and spare blocks
 for bad blocks take part of it; the rest is left for the root filesystem, and
 the packer stops with an error when the image does not fit. Every package added
 to the configuration has to be paid for out of that room. The squashfs uses
-1 MiB blocks, which compress the large Go binaries (dae) better.
+1 MiB blocks, which compress large binaries better.
 
 ## Flash layout
 
@@ -177,7 +177,7 @@ has not been tried on a device.
 
 ## Defaults
 
-LAN `192.168.5.1`; Chinese interface with the Bootstrap theme (Argon and AeroWRT selectable) and Beijing time;
+LAN `192.168.5.1`; Chinese interface with the Yunxing theme (Bootstrap selectable) and Beijing time;
 IPv6; hardware flow offloading (falls back to software by itself); the two
 hardware RX queues are used as they are, without software packet steering.
 
