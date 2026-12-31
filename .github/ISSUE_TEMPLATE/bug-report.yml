@@ -1,93 +1,47 @@
-name: Bug report
-description: Create a bug report to help us improve
-labels:
-  - bug
+name: 云星 Max 故障反馈
+description: 反馈 SR1010 固件、云星主题或可选插件的可复现问题
+labels: [bug]
 body:
-  - type: textarea
-    id: description
+  - type: markdown
     attributes:
-      label: Describe the bug
-      description: A clear and concise description of the bug.
-    validations:
-      required: true
+      value: 请勿上传配置备份、密码、密钥、完整 MAC、公网地址或家庭设备清单。截图和日志请先脱敏。
   - type: input
-    id: version
+    id: build
     attributes:
-      label: ImmortalWrt version
-      description: |
-        The ImmortalWrt release or commit hash where this bug occurs (use command below).
-        ```. /etc/openwrt_release && echo $DISTRIB_REVISION```
-    validations:
-      required: true
-  - type: input
-    id: release
-    attributes:
-      label: ImmortalWrt release
-      description: |
-        The ImmortalWrt release or commit hash where this bug occurs (use command below).
-        ```. /etc/openwrt_release && echo $DISTRIB_RELEASE```
-    validations:
-      required: true
-  - type: input
-    id: target
-    attributes:
-      label: ImmortalWrt target/subtarget
-      description: |
-        The ImmortalWrt target and subtarget where this bug is observed (use command below).
-        ```. /etc/openwrt_release && echo $DISTRIB_TARGET```
-    validations:
-      required: true
-  - type: input
-    id: device
-    attributes:
-      label: Device
-      description: |
-        The device exhibiting this bug (if unsure, use command below).
-        ```cat /tmp/sysinfo/model```
+      label: 固件版本或 Actions 构建链接
+      description: 自行编译时请附固件和内核的提交号。
     validations:
       required: true
   - type: dropdown
-    id: image_kind
+    id: source
     attributes:
-      label: Image kind
+      label: 镜像来源
       options:
-        - Official downloaded image
-        - Self-built image
+        - 本仓库测试构建
+        - 本仓库正式发布
+        - 本地编译
+        - 其他或不确定
     validations:
       required: true
+  - type: dropdown
+    id: settings
+    attributes:
+      label: 配置来源
+      options:
+        - 全新安装或已恢复默认
+        - 保留配置升级
+        - 不确定
   - type: textarea
     id: reproduce
     attributes:
-      label: Steps to reproduce
-      description: Steps to reproduce the reported behaviour.
+      label: 如何复现
+      description: 说明操作入口、相关插件及开关状态。界面问题请注明主题、浏览器和屏幕尺寸。
+    validations:
+      required: true
   - type: textarea
-    id: behaviour
+    id: result
     attributes:
-      label: Actual behaviour
-      description: A clear and concise description of what actually happens.
-  - type: textarea
-    id: expected
-    attributes:
-      label: Expected behaviour
-      description: A clear and concise description of what you expected to happen.
-  - type: textarea
-    id: additional
-    attributes:
-      label: Additional info
-      description: Add any additional info you think might be helfpul.
-  - type: textarea
-    id: diffconfig
-    attributes:
-      label: Diffconfig
-      description: |
-        In case of a self-built image, please attach diffconfig.
-        ```./scripts/diffconfig.sh```
-      render: text
-  - type: checkboxes
-    id: terms
-    attributes:
-      label: Terms
-      description: By submitting this issue, you agree to the terms below.
-      options:
-        - label: I am reporting an issue for ImmortalWrt, not an unsupported fork.
-          required: true
+      label: 期望结果与实际表现
+      description: 是否影响联网，关闭相关功能后是否恢复？请勿为了复现而刷机或重置设备。
+    validations:
+      required: true

@@ -46,7 +46,7 @@ jobs:
           python3 -B package/utils/sr1010-policy/tests/test_policy.py
       - name: Configure SR1010
         run: |
-          sed 's|zte-mesh.git$|zte-mesh.git^327101ac0e31fbe711fb5543c5e72dab43693825|' feeds.conf.default > feeds.conf
+          cp feeds.conf.default feeds.conf
           ./scripts/feeds update -a
           ./scripts/feeds install -a
           SR1010_VENDOR_TEMPLATE="$GITHUB_WORKSPACE/base.bin" ./scripts/configure-sr1010-flash.sh

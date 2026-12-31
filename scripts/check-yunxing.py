@@ -20,6 +20,10 @@ for entry in listing.splitlines():
     if entry.endswith(('/etc/init.d/srdpi', '/usr/sbin/srdpi', '/etc/config/srdpi')):
         raise SystemExit('Optional sampler present in default firmware')
 checks = {
+    'etc/config/fwupdate': "option repo 'huhao0208/immortalwrt'",
+    'etc/init.d/fwupdate': 'config_get_bool auto_check main auto_check 0',
+    'usr/sbin/fwupdate': "const DEFAULT_REPO = 'huhao0208/immortalwrt'",
+    'www/luci-static/resources/view/system/fwupdate.js': 'huhao0208/immortalwrt',
     'usr/share/luci/menu.d/luci-app-yunxing.json': 'admin/system/yxstorage',
     'usr/share/rpcd/acl.d/luci-app-yunxing-traffic.json': '/var/run/srdpi/status.json',
     'www/luci-static/resources/yunxing-storage.js': 'guest_ok',
@@ -50,6 +54,10 @@ checks = {
 }
 for path, marker in checks.items():
     content = subprocess.check_output([tool, '-offset', str(offset), '-cat', image, path])
+    if path == 'etc/config/fwupdate' and [
+            line.split() for line in content.splitlines() if line.split()[:2] == [b'option', b'auto_check']
+    ] != [[b'option', b'auto_check', b"'0'"]]:
+        raise SystemExit('Firmware update checks must default to off')
     if path == 'etc/config/ksmbd' and any(
             line.strip().split()[:1] == [b'config'] and line.strip().split()[1:] != [b'globals']
             for line in content.splitlines()):

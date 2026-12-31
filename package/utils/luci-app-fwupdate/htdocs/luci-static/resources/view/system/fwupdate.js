@@ -265,11 +265,11 @@ return view.extend({
 
 		o = s.option(form.Flag, 'auto_check', _('Check automatically'),
 			_('Check once a day. When this is off, the router only checks when you press "Check now".'));
-		o.default = '1';
+		o.default = '0';
 		o.rmempty = false;
 
 		o = s.option(form.Value, 'repo', _('GitHub repository'));
-		o.placeholder = 'cnjn/immortalwrt';
+		o.placeholder = 'huhao0208/immortalwrt';
 
 		o = s.option(form.Value, 'mirror', _('Download mirror'),
 			_('Put in front of the image URL, for a GitHub mirror that is reachable from here. The image is still checked against the SHA-256 that GitHub publishes.'));

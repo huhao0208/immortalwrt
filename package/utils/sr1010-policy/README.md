@@ -1,6 +1,6 @@
 # SR1010 本地上网管理后端
 
-实验包 `sr1010-policy`，基于维护内核 5051bf5d1 的 RTL8372N 驱动。独立实现，不包含原厂程序、云接口或管理页面。仅适用普通 br-lan 加直连 WAN 的 SR1010。未做整机编译、真机验证或带宽测试，勿直接用于生产主路由。
+实验包 `sr1010-policy` 与同仓维护内核的 RTL8372N 驱动配套，内核提交由[测试构建](../../../.github/workflows/sr1010.yml)固定。管理页面由[云星主题](../luci-theme-yunxing/README.md)提供。适用于普通 br-lan 加直连 WAN 的 SR1010。已通过[整机编译与镜像检查](https://github.com/huhao0208/immortalwrt/actions/runs/52902606619)，尚未做真机验证或带宽测试。
 
 ## 接入约定
 

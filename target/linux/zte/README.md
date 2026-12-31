@@ -9,6 +9,10 @@ vendor bootloader starts the valid one with the highest serial number.
 The target uses the prepared Linux 6.18.38 tree through
 `CONFIG_EXTERNAL_KERNEL_TREE`.
 
+See the [maintenance guide](../../../README.md) for the two branches and CI artifacts.
+The local vendor-template build below produces two images. CI only packages
+`sysupgrade.bin`, reusing the verified v1.2.0 loader without patching it again.
+
 ## Images
 
 ```text
@@ -25,7 +29,7 @@ header with the CRCs the bootloader checks (`mkfw/sr1010-mkfw.py`).
   before it decrypts it, so a kernel FIT above about 8.4 MB does not boot
   ("malloc tmp_kernel failed"). The patch moves that scratch buffer to
   unused RAM. `sr1010-mkfw.py` checks the original bytes and refuses any other
-  U-Boot. This is the image to use.
+  U-Boot. This variant is also used by the test workflow.
 * `sysupgrade-stock-uboot.bin` leaves the U-Boot untouched. It only boots while
   the kernel FIT stays below about 8 MB; the packer warns when it does not.
 
@@ -128,9 +132,10 @@ The firmware reports the revision of the tree it was built from, taken from
 git (`r<commits>-<commit>`, e.g. `r38035-d301503f3e`): the `version` and
 `version.date` files of the ImmortalWrt release, which pinned it, are removed.
 
-`fwupdate` checks the latest GitHub release of `cnjn/immortalwrt` a few
-minutes after the start and then once a day, and System, Firmware Update in
-LuCI shows a newer one on the overview page and installs it on request. A
+Fresh installations use `huhao0208/immortalwrt` with automatic checks off.
+Existing settings can survive upgrades. A manual check uses the latest GitHub
+Release. Actions artifacts do not appear there. Daily checks are optional.
+Installation requires confirmation. A
 release is recognised by its image, whose name ends in the revision:
 `sr1010-owrt-r38035-d301503f3e.bin`; the larger commit count is the newer
 firmware, and the tag and the title are free text. The image is checked
@@ -212,7 +217,7 @@ package/utils/zte-fwslot/test/run.sh ./zte-fwslot ./fakemtd.so \
   vendor-upgrade.bin immortalwrt-sysupgrade.bin /tmp/fwslot-test
 ```
 
-## Network performance
+## Network performance (upstream reference)
 
 Measured on the device with this image family, except where the kernel
 repository is named:
@@ -239,7 +244,7 @@ PAUSE frames of the receiving host (1.93 Gbit/s measured, 1.89 on the factory
 firmware). Without pause, the download would reach 2.35 Gbit/s on its own but
 falls to about 0.16 Gbit/s while a PPPoE upload runs at the same time.
 
-## Status
+## Status (upstream reference)
 
 Tried on a device: booting from a slot with the patched U-Boot, the network
 ports and the LuCI interface of earlier builds; installing from the vendor web

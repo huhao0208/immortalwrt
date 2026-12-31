@@ -28,7 +28,7 @@ const STATE_DIR = '/tmp/fwupdate';
 const CHECK_FILE = STATE_DIR + '/check.json';
 const DOWNLOAD_FILE = STATE_DIR + '/download.json';
 const IMAGE = STATE_DIR + '/firmware.bin';
-const DEFAULT_REPO = 'cnjn/immortalwrt';
+const DEFAULT_REPO = 'huhao0208/immortalwrt';
 const CHECK_INTERVAL = 86400;
 const RETRY_INTERVAL = 3600;
 
@@ -37,7 +37,7 @@ function config() {
 	let s = c.get_all('fwupdate', 'main') || {};
 
 	return {
-		auto_check: s.auto_check != '0',
+		auto_check: s.auto_check == '1',
 		repo: s.repo || DEFAULT_REPO,
 		api_url: s.api_url,
 		mirror: s.mirror,
