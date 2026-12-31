@@ -37,12 +37,14 @@ function directory(tree) {
 		for (const item of children.length ? children : [group]) {
 			const id = item.name, parent = group.name;
 			const store = parent === 'system' && id === 'package-manager';
-			const app = ['services','vpn','nas','docker','control'].includes(parent) || store;
+			const shortcut = store || (parent==='services' && id==='yxtraffic') ||
+				(parent==='system' && id==='yxstorage') || (parent==='network' && id==='srpolicy');
+			const app = ['services','vpn','nas','docker','control'].includes(parent) || shortcut;
 			if (apps && !app) continue;
 			const name = (parent !== 'status' && labels[id]) || _(item.title);
 			const link = parent === 'status' && id === 'overview' ? native()
 				: E('a',{href:children.length ? L.url('admin',parent,id) : L.url('admin',parent)},text(name));
-			if (apps && (store || id==='yxtraffic')) { shortcuts.push({link,query:[name,aliases[id],id].join(' ').toLowerCase()}); continue; }
+			if (apps && shortcut) { shortcuts.push({link,query:[name,aliases[id],id].join(' ').toLowerCase()}); continue; }
 			const key = apps ? '已安装的应用' : parent === 'system' || parent === 'logout' ? '系统管理'
 				: ['dhcp','dns','omcproxy','srpolicy'].includes(id) ? '局域网设置'
 				: parent === 'network' && ['network','diagnostics'].includes(id) ? '上网设置' : '高级设置';
@@ -67,7 +69,7 @@ function directory(tree) {
 	}
 	search.addEventListener('input',filter);
 	filter();
-	return E('div',{class:'yx'},[E('h2',{},apps?'应用中心':'设置'),...shortcuts.map(item=>item.link),search,grid,empty]);
+	return E('div',{class:'yx'},[E('h2',{},apps?'应用中心':'设置'),apps ? E('div',{class:'yx-shortcuts'},shortcuts.map(item=>item.link)) : null,search,grid,empty]);
 }
 
 // Only use the existing read-only LuCI statistics action when its menu is available.
@@ -129,6 +131,7 @@ function clientView(full, policy) {
 	}
 	panel.appendChild(status);
 	if (full) {
+		if (policy) panel.appendChild(E('a',{href:L.url('admin','network','srpolicy')},'上网管理'));
 		input.addEventListener('input',draw);
 		panel.appendChild(input);
 	}
