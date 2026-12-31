@@ -56,7 +56,7 @@ jobs:
           grep -Fx 'CONFIG_PACKAGE_sr1010-dpi=m' .config
           grep -Fx 'CONFIG_PACKAGE_luci-theme-yunxing=y' .config
           grep -Fx 'CONFIG_PACKAGE_luci-theme-bootstrap=y' .config
-          if grep -Eq '^CONFIG_PACKAGE_(dae|luci-app-dae)=y' .config; then exit 1; fi
+          if grep -E '^CONFIG_PACKAGE_(dae|luci-app-dae|wsdd2|ksmbd-hotplug|luci-app-lxc)=y' .config; then exit 1; fi
       - name: Compile
         run: |
           make -j8 download
