@@ -37,6 +37,7 @@ jobs:
           work=$(mktemp -d)
           pkg=package/utils/zte-fwslot
           gcc -O2 -Wall -Wextra -o "$work/zte-fwslot" "$pkg/src/zte-fwslot.c"
+          nm -D "$work/zte-fwslot" | grep -E "open|ioctl"
           gcc -shared -fPIC -o "$work/fakemtd.so" "$pkg/test/fakemtd.c" -ldl
           bash "$pkg/test/run.sh" "$work/zte-fwslot" "$work/fakemtd.so" ../base.bin ../base.bin "$work"
           echo "SLOT_WORK=$work" >> "$GITHUB_ENV"

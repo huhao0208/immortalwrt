@@ -129,6 +129,20 @@ int open(const char *path, int flags, ...)
 }
 int open64(const char *path, int flags, ...) __attribute__((alias("open")));
 
+/* glibc fortifies open(path, writable ? O_RDWR : O_RDONLY) as __open_2.
+ * Route this form through the same fake mapping as constant flags. */
+#ifdef __GLIBC__
+int __open_2(const char *path, int flags)
+{
+	if (flags & O_CREAT) {
+		errno = EINVAL;
+		return -1;
+	}
+	return open(path, flags);
+}
+int __open64_2(const char *path, int flags) __attribute__((alias("__open_2")));
+#endif
+
 FILE *fopen(const char *path, const char *mode)
 {
 	static FILE *(*real)(const char *, const char *);

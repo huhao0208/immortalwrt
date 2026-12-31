@@ -41,6 +41,7 @@ EOF
 
 echo "== fresh flash, nothing installed"
 fresh; run_in $S0
+fw info -j >/dev/null || { echo "Cannot access simulated MTDs" >&2; exit 1; }
 t "info on empty flash reports two invalid slots"  '[ "$(json "[s[\"valid\"] for s in d[\"slots\"]]")" = "[False, False]" ]'
 t "switch with nothing to switch to is refused"     '! fw switch 2>/dev/null'
 
