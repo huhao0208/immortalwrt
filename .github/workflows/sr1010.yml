@@ -20,7 +20,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/checkout@v4
         with:
-          repository: huhao0208/linux-mainline-zte-zxslc-sr1010
+          repository: cnjn/linux-mainline-zte-zxslc-sr1010
           ref: 5051bf5d1e656405826f57802ae416162b1c2c1f
           path: linux-mainline-zte-zxslc-sr1010/linux-6.18.38
           persist-credentials: false
