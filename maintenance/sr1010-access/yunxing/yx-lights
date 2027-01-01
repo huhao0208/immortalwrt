@@ -1,0 +1,47 @@
+#!/bin/sh
+set -eu
+[ "$#" = 1 ] || exit 1
+case "$1" in get|status-on|status-off|ports-on|ports-off) ;; *) exit 1;; esac
+umask 077
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH LC_ALL=C
+unset SSH_AUTH_SOCK DISPLAY
+exec </dev/null
+cd /etc/yx-access
+reply() { printf '{"state":"%s"}\n' "$1"; exit 0; }
+exec 9>/var/run/yx-lights.lock
+flock -n 9 || reply busy
+hosts=/etc/yx-access/known_hosts
+if [ -s active ]; then
+ hosts=/etc/yx-access/active
+ read -r peer alg pub mac <active
+else
+ read -r peer mac <peer
+fi
+# Never use the snapshot identity or another host for light settings.
+# Limit the entire exchange, even when SSH keepalives still work.
+send() {
+ /usr/bin/ssh -F /dev/null -nT -o BatchMode=yes -o ConnectTimeout=2 \
+ -o ServerAliveInterval=1 -o ServerAliveCountMax=2 -o ClearAllForwardings=yes \
+ -o IdentitiesOnly=yes -o IdentityAgent=none -o PreferredAuthentications=publickey \
+ -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
+ -o UserKnownHostsFile="$hosts" -o UpdateHostKeys=no \
+ -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa \
+ -i /etc/yx-access/lights-key "root@$peer" "yx-$1" 2>/dev/null 9>&- &
+ pid=$!
+ (sleep 16; kill -TERM "$pid" 2>/dev/null || :) </dev/null >/dev/null 2>&1 9>&- &
+ guard=$!
+ rc=0
+ wait "$pid" || rc=$?
+ kill "$guard" 2>/dev/null || :
+ return "$rc"
+}
+if ! msg=$(send "$1"); then
+ [ "$1" = get ] && reply unavailable
+ reply unconfirmed
+fi
+case "$msg" in
+ 'ok '[01]' '[01]) values=${msg#ok }; printf '{"state":"ok","status":%s,"ports":%s}\n' "${values% *}" "${msg##* }";;
+ schedule|conflict|busy|unavailable|unconfirmed) reply "$msg";;
+ *) reply unconfirmed;;
+esac

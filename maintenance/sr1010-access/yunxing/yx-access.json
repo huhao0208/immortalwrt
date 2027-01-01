@@ -1,0 +1,9 @@
+{
+  "yunxing-access": {
+    "description": "Read the paired device attachment snapshot",
+    "read": {
+      "cgi-io": ["exec"],
+      "file": {"/usr/libexec/yx-access": ["exec"]}
+    }
+  }
+}

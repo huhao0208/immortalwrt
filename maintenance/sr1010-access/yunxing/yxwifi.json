@@ -1,0 +1,7 @@
+{
+  "admin/yxwifi": {
+    "action": {"type":"function","module":"luci.controller.admin.yxwifi","function":"view_wifi","post":true},
+    "depends":{"acl":["luci-mod-status-index"]},
+    "firstchild_ineligible":true
+  }
+}

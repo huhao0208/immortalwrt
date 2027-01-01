@@ -1,0 +1,93 @@
+#!/bin/sh
+# 家庭离线包。仅支持已由机主开启本地管理的 RD08。
+set -eu
+umask 077
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH LC_ALL=C
+fail() { echo "$1" >&2; exit 1; }
+case "${1:-}" in --check|'') ;; *) fail '仅支持 --check 或直接运行';; esac
+[ "$(id -u)" = 0 ] || fail '需要设备管理员在小米本机执行'
+awk '$2=="HARDWARE" && $3=="\047RD08\047"{a=1} $2=="ROM" && $3=="\0471.1.123\047"{b=1} END{exit !(a&&b)}' /usr/share/xiaoqiang/xiaoqiang_version || fail '仅支持 RD08 1.1.123'
+[ "$(uci -q get xiaoqiang.common.NETMODE)" = lanapmode ] || fail '需要有线中继'
+[ "$(uci -q get wireless.hostap_mld0.mlo_enable)" = 0 ] || fail '不支持 MLO'
+for f in sha256sum base64 tar gzip crontab flock iw iwinfo lua timeout; do command -v "$f" >/dev/null || fail "缺少 $f"; done
+lua -e 'require("uci");require("nixio");require("cjson")'
+d=/data/yx-access
+k=/etc/dropbear
+c=/etc/crontabs/root
+[ -d "$k" ] && [ -f "$c" ] || fail '缺少现有管理服务或计划任务'
+t=$(mktemp -d /tmp/yx-install.XXXXXX)
+trap 'rm -rf "$t"' EXIT
+sed '1,/^__PAYLOAD__$/d' "$0" | base64 -d > "$t/package"
+[ "$(sha256sum "$t/package" | cut -d' ' -f1)" = '@DIGEST@' ] || fail '包损坏'
+mkdir "$t/files"
+tar -xzf "$t/package" -C "$t/files"
+cd "$t/files"
+read -r host mac < peer
+seen=$(ip -4 neigh show "$host" dev br-lan | awk '$2=="lladdr" && $NF~/^(DELAY|PROBE|REACHABLE)$/ {print tolower($3)}')
+[ "$seen" = "$mac" ] || fail '无法核对本家庭云星，请确认上联和邻居状态'
+# 只输出本机 RSA 公钥。缺少可核对的主机标识时停止，不创建任何主机密钥。
+key=/etc/dropbear/dropbear_rsa_host_key
+[ -f "$key" ] || fail '找不到原有 RSA 主机标识，未安装'
+pub=$(dropbearkey -y -f "$key" 2>/dev/null | awk '$1=="ssh-rsa"{print $2;exit}')
+addr=$(ip -4 addr show dev br-lan | awk '$1=="inet" && $2~/\/24$/{sub(/\/.*/,"",$2);print $2;exit}')
+bridge=$(cat /sys/class/net/br-lan/address)
+[ -n "$addr" ] && [ "$addr" != "$host" ] && [ "${addr%.*}" = "${host%.*}" ] && [ "${#pub}" -ge 368 ] && [ "${#pub}" -le 800 ] || fail '请检查管理地址与主机公钥'
+fp=$(printf %s "$pub" | base64 -d | sha256sum | cut -d' ' -f1)
+receipt() {
+ [ "${1:-}" = --check ] && return 0
+ printf '请在云星「小米组网」粘贴下行配对信息，逐项核对设备和 SHA256 指纹。\nYX1|%s|%s|%s\nSHA256  %s\n' "$addr" "$bridge" "$pub" "$fp"
+}
+echo '将授权已绑定的云星查询接入、管理灯光、读取及修改主 Wi-Fi 设置和按需查看主网密码。每 5 分钟检查开机恢复标志。'
+cat paired.pub lights.pub wifi.pub view.pub change.pub > "$t/expected"
+if [ -e "$d" ] || [ -L "$d" ]; then
+ for f in *; do [ -f "$d/$f" ] && cmp -s "$f" "$d/$f" || fail '存在不同的配对资料，不覆盖'; done
+ [ -x "$d/restore" ] && grep -Fxq '@CRON@' "$c" && cmp -s "$t/expected" "$k/authorized_keys" || fail '组件未完整启用，保留现场，请核查授权与计划任务'
+ echo '组件和授权已存在，未写入。请从云星核验连接。'
+ receipt "$@"
+ exit 0
+fi
+clean() {
+ for path in "$k/authorized_keys" "$k/.yx-attempted" "$d"; do
+  [ ! -e "$path" ] && [ ! -L "$path" ] || fail '已有授权或配对记录，已停止'
+ done
+}
+clean
+grep -Fq '/data/yx-access/' "$c" && fail '计划任务已存在'
+[ "${1:-}" != --check ] || { echo '兼容检查通过，未写入'; exit 0; }
+echo '只在已核对安装包来源时输入 YES 授权，其他输入取消。'
+read -r answer </dev/tty
+[ "$answer" = YES ] || exit 1
+clean
+cp "$c" "$t/prior"
+cp "$c" "$t/next"
+printf '\n%s\n' '@CRON@' >> "$t/next"
+rollback() {
+ set +e
+ echo '安装未完成，正在撤回本次新增项。' >&2
+ if cmp -s "$t/next" "$c"; then crontab "$t/prior"; fi
+ if [ ! -L "$k/authorized_keys" ] && cmp -s "$t/expected" "$k/authorized_keys"; then rm -f "$k/authorized_keys"; fi
+ if [ -d "$k/.yx-attempted" ] && [ ! -L "$k/.yx-attempted" ]; then
+  if cmp -s "$t/expected" "$k/.yx-attempted/paired"; then rm -f "$k/.yx-attempted/paired"; fi
+  rmdir "$k/.yx-attempted" 2>/dev/null
+ fi
+ if [ ! -L "$d" ] && [ ! -e "$d/wifi-pending.json" ]; then
+  for f in *; do if cmp -s "$f" "$d/$f"; then rm -f "$d/$f"; fi; done
+  rmdir "$d" 2>/dev/null
+ fi
+ if [ -e "$d" ] || [ -e "$k/authorized_keys" ] || ! cmp -s "$c" "$t/prior"; then echo '现场有差异，已保留，需人工核查。' >&2; fi
+}
+mkdir -m 700 "$d"
+trap 'rollback; rm -rf "$t"' EXIT
+trap 'exit 1' HUP INT TERM
+cp ./* "$d"/
+chmod 700 "$d"/snapshot "$d"/lights "$d"/wifi-info "$d"/wifi-view "$d"/wifi-change "$d"/restore
+cmp -s "$c" "$t/prior" || fail '计划任务已变化，已停止，请核查组件目录'
+crontab "$t/next"
+"$d/restore"
+cmp -s "$t/next" "$c" && cmp -s "$t/expected" "$k/authorized_keys" || fail '没有确认授权，请勿重复执行'
+trap 'rm -rf "$t"' EXIT
+echo '小米端已安装，请在云星管理员页确认配对。'
+receipt
+exit 0
+__PAYLOAD__

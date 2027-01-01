@@ -1,0 +1,70 @@
+#!/bin/sh
+set -eu
+[ "$#" = 0 ] || exit 1
+umask 077
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH LC_ALL=C
+unset SSH_AUTH_SOCK DISPLAY
+exec </dev/null
+reply() { printf '{"state":"%s"}\n' "$1"; exit 0; }
+cd /etc/yx-access || reply unpaired
+[ -s peer ] && [ -s known_hosts ] && [ -s wifi-key ] || reply unpaired
+exec 9>/var/run/yx-wifi-info.lock
+flock -n 9 || reply busy
+hosts=/etc/yx-access/known_hosts
+if [ -s active ]; then
+ hosts=/etc/yx-access/active
+ read -r peer alg pub mac <active
+else
+ read -r peer mac <peer
+fi
+observed=$(ip -4 neigh show "$peer" dev br-lan | awk '$2=="lladdr" && $NF=="REACHABLE" {print tolower($3)}')
+[ -z "$observed" ] || [ "$observed" = "$mac" ] || reply changed
+# Dedicated read-only Wi-Fi identity. No arguments from the caller.
+# Limit the entire exchange, even when SSH keepalives still work.
+send() {
+ /usr/bin/ssh -F /dev/null -nT -o BatchMode=yes -o ConnectTimeout=2 \
+ -o ServerAliveInterval=1 -o ServerAliveCountMax=2 -o ClearAllForwardings=yes \
+ -o IdentitiesOnly=yes -o IdentityAgent=none -o PreferredAuthentications=publickey \
+ -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
+ -o UserKnownHostsFile="$hosts" -o UpdateHostKeys=no \
+ -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa \
+ -i /etc/yx-access/wifi-key "root@$peer" yx-wifi-info 2>/dev/null 9>&- &
+ pid=$!
+ (sleep 7; kill -TERM "$pid" 2>/dev/null || :) </dev/null >/dev/null 2>&1 9>&- &
+ guard=$!
+ rc=0
+ wait "$pid" || rc=$?
+ kill "$guard" 2>/dev/null || :
+ return "$rc"
+}
+if ! msg=$(send); then
+ reply unavailable
+fi
+stamp=$(sha256sum "$hosts" | cut -d' ' -f1)
+result=$(printf '%s' "$msg" | jq -ec --arg stamp "$stamp" '
+ if .state=="mode" or .state=="firmware" or .state=="combined" then {state} else
+ def valid($max):
+   (.name | type=="string" and utf8bytelength>=1 and utf8bytelength<=32 and (explode|all(.>=32 and .!=127))) and
+   ([.disabled,.iotDisabled]|all(.=="0" or .=="1")) and
+   (.power=="max" or .power=="mid" or .power=="min") and
+   (.width as $w | ["0","20","40","80","160"] | index($w)!=null) and
+   (.channels|type=="array" and length>0 and length<=64 and all(type=="number" and .==floor and .>=1 and .<=$max)) and
+   (.channel as $c | $c=="auto" or $c=="0" or any(.channels[]; tostring==$c));
+ def fields: {name,disabled,iotDisabled,channel,width,power,channels};
+ select((.wifi24|valid(14)) and (.wifi5|valid(177))) |
+ {state:"ok",pair:$stamp,wifi24:(.wifi24|fields),wifi5:(.wifi5|fields)} end' 2>/dev/null) || reply unavailable
+# Only a verified Wi-Fi read may shorten an existing outage. Never start a
+# snapshot from this endpoint or block the form on a concurrent collector.
+cache=/var/run/yx-access
+if [ -s "$cache/failed" ] && printf '%s' "$result" | jq -e '.state=="ok"' >/dev/null; then
+ (
+  exec 8>"$cache/lock"
+  flock -n 8 || exit 0
+  [ -s "$cache/failed" ] && read -r last unused <"$cache/failed" || exit 0
+  case "$last" in ''|*[!0-9]*) exit 0;; esac
+  read -r up unused </proc/uptime || exit 0
+  if [ "$((${up%%.*}-last))" -ge 10 ]; then rm -f "$cache/failed"; fi
+ ) 2>/dev/null || :
+fi
+printf '%s\n' "$result"

@@ -1,0 +1,7 @@
+{
+  "admin/yxchange": {
+    "action": {"type":"function","module":"luci.controller.admin.yxchange","function":"change_wifi","post":true},
+    "depends":{"acl":["luci-mod-status-index"]},
+    "firstchild_ineligible":true
+  }
+}

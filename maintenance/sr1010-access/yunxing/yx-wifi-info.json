@@ -1,0 +1,9 @@
+{
+  "yunxing-wifi-info": {
+    "description": "Read paired AP main wireless settings without passwords",
+    "read": {
+      "cgi-io": ["exec"],
+      "file": {"/usr/libexec/yx-wifi-info": ["exec"]}
+    }
+  }
+}

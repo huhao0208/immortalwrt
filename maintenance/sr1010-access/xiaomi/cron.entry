@@ -1,0 +1,1 @@
+*/5 * * * * [ ! -s /data/yx-access/wifi-pending.json ] && [ -d /etc/dropbear/.yx-attempted ] || /data/yx-access/restore

@@ -1,0 +1,67 @@
+{#
+ Based on Bootstrap sysauth, Copyright 2022 Jo-Philipp Wich <jo@mein.io>
+ Licensed to the public under the Apache License 2.0.
+-#}
+{% include('header', { blank_page: true }) %}
+
+<main class="yx-login">
+	<svg class="yx-horizon" viewBox="0 0 1440 360" preserveAspectRatio="none" aria-hidden="true">
+		<path fill="#e0f2ed" d="M0 68Q180 30 434 176T982 142T1440 55V360H0Z"/>
+		<path fill="#d1ede6" d="M0 153Q230 54 500 215T1032 184T1440 116V360H0Z"/>
+		<path fill="#bce3da" d="M0 249Q170 111 470 257T1080 248T1440 161V360H0Z"/>
+		<path stroke="#fff" stroke-width="2" fill="none" d="M0 202Q192 99 501 233T1060 215T1440 144"/>
+	</svg>
+	<form class="yx-signin" method="post" aria-labelledby="yx-name">
+		<svg class="yx-mark" viewBox="0 0 48 40" aria-hidden="true">
+			<path d="M3 27 15 5H33L45 27 37 36H11Z M3 27H45 M11 36 24 13 37 36" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round"/>
+		</svg>
+		<h1 id="yx-name">云星 Max</h1>
+		<p class="yx-caption">登录路由器管理中心</p>
+		{% if (fuser): %}
+		<p class="yx-login-error" role="alert">{{ _('Invalid username and/or password! Please try again.') }}</p>
+		{% endif %}
+		<label for="luci_username">{{ _('Username') }}</label>
+		<div class="yx-field">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-1a7.5 5 0 0 1 15 0v1"/></svg>
+			<input name="luci_username" id="luci_username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" value="{{ entityencode(duser, true) }}">
+		</div>
+		<label for="luci_password">{{ _('Password') }}</label>
+		<div class="yx-field">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 4v3"/></svg>
+			<input name="luci_password" id="luci_password" type="password" autocomplete="current-password" enterkeyhint="go">
+			<button type="button" class="yx-eye" aria-label="显示密码" aria-controls="luci_password" hidden>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="yx-slash" d="M3 3 21 21"/></svg>
+			</button>
+		</div>
+		<button class="yx-submit" type="submit">{{ _('Log in') }}</button>
+	</form>
+</main>
+<script>
+(() => {
+	const form=document.querySelector('.yx-signin');
+	const password=form.querySelector('#luci_password');
+	const eye=form.querySelector('.yx-eye');
+	const submit=form.querySelector('.yx-submit');
+	const label=submit.textContent;
+	document.title='登录 · 云星 Max';
+	function reveal(visible) {
+		password.type=visible?'text':'password';
+		eye.setAttribute('aria-label',visible?'隐藏密码':'显示密码');
+	}
+	eye.hidden=false;
+	eye.addEventListener('click',()=>reveal(password.type==='password'));
+	form.addEventListener('submit',event=>{
+		if (submit.disabled) return event.preventDefault();
+		reveal(false);
+		submit.disabled=true;
+		submit.textContent='正在登录…';
+	});
+	window.addEventListener('pagehide',()=>reveal(false));
+	window.addEventListener('pageshow',()=>{
+		submit.disabled=false;
+		submit.textContent=label;
+	});
+	if (matchMedia('(pointer: fine)').matches) password.focus();
+})();
+</script>
+{% include('footer', { blank_page: true }) %}

@@ -1,0 +1,10 @@
+{%
+	if (!blank_page && ctx.authsession && join('/', ctx.path) == 'admin/status/overview' &&
+	    http.getenv('REQUEST_METHOD') == 'GET' && !http.getenv('QUERY_STRING') &&
+	    dispatcher.lookup('admin/status/yxhome')) {
+		http.redirect(dispatcher.build_url('admin/status/yxhome'));
+		return;
+	}
+-%}
+{% include('themes/bootstrap/header', { media: '/luci-static/bootstrap', theme: 'bootstrap-light' }) %}
+<link rel="stylesheet" href="/luci-static/yunxing-lite/style.css?v=36">

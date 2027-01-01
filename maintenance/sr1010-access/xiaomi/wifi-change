@@ -1,0 +1,27 @@
+#!/bin/sh
+# Administrator-only settings transaction. No shell evaluation of client data.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH LC_ALL=C
+exec </dev/null
+umask 077
+[ "$(uci -q get xiaoqiang.common.NETMODE)" = lanapmode ] || exit 1
+awk '$2=="HARDWARE" && $3=="\047RD08\047"{a=1} $2=="ROM" && $3=="\0471.1.123\047"{b=1} END{exit !(a&&b)}' /usr/share/xiaoqiang/xiaoqiang_version || exit 1
+get() { uci -q get "wireless.$1"; }
+[ "$(get hostap_mld0.mlo_enable)" = 0 ] || exit 1
+
+if [ "$#" = 1 ] && [ "$1" = recover ] && [ -z "${SSH_ORIGINAL_COMMAND:-}" ]; then
+ [ -s /data/yx-access/wifi-pending.json ] || exit 0
+ exec /usr/bin/lua /data/yx-access/wifi-change.lua recover
+fi
+[ "$#" = 0 ] || exit 1
+read -r peer gateway < /data/yx-access/peer
+[ "${SSH_CONNECTION%% *}" = "$peer" ] && [ -s /data/yx-access/change.pub ] || exit 1
+[ "$(ip -4 neigh show "$peer" dev br-lan | awk '$2=="lladdr" && $NF ~ /^(REACHABLE|DELAY|PROBE)$/ {print tolower($3)}')" = "$gateway" ] || exit 1
+request=${SSH_ORIGINAL_COMMAND:-}
+op=${request%% *}
+data=${request#* }
+case "$op" in yx-check|yx-apply|yx-status|yx-keep|yx-revert) ;; *) exit 1;; esac
+case "$data" in ''|*[!A-Za-z0-9+/=]*) exit 1;; esac
+[ "${#data}" -le 4096 ] || exit 1
+exec /usr/bin/lua /data/yx-access/wifi-change.lua "${op#yx-}" "$data"

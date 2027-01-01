@@ -1,0 +1,89 @@
+#!/bin/sh
+# Independent fixed-command identity. No arguments or stdin enter lamp operations.
+set -eu
+umask 077
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH LC_ALL=C
+exec </dev/null
+[ "$#" = 0 ] || exit 1
+case ${SSH_ORIGINAL_COMMAND:-} in
+ yx-get) target=read;;
+ yx-status-on) target=BLUE_LED; value=1;;
+ yx-status-off) target=BLUE_LED; value=0;;
+ yx-ports-on) target=ETHLED; value=1;;
+ yx-ports-off) target=ETHLED; value=0;;
+ *) exit 1;;
+esac
+read -r peer gateway < /data/yx-access/peer
+[ "${SSH_CONNECTION%% *}" = "$peer" ] || exit 1
+[ "$(ip -4 neigh show "$peer" dev br-lan | awk '$2=="lladdr" && $NF ~ /^(REACHABLE|DELAY|PROBE)$/ {print tolower($3)}')" = "$gateway" ] || exit 1
+[ -s /data/yx-access/lights.pub ] || exit 1
+reject() { echo "$1"; exit 0; }
+# Serialize with the native UI too. Refuse to commit unrelated staged settings.
+exec 9>>/var/run/led_ctl.lock
+flock -n 9 || reject busy
+get() { uci -q get "xiaoqiang.common.$1"; }
+[ "$(get NETMODE)" = lanapmode ] || reject conflict
+[ "$(awk '$1=="option" && $2=="HARDWARE"{print $3}' /usr/share/xiaoqiang/xiaoqiang_version)" = "'RD08'" ] || reject conflict
+[ "$(ubus -t 2 list led_service)" = led_service ] || reject unavailable
+clean() {
+ changes=$(uci -q changes xiaoqiang) && [ -z "$changes" ]
+}
+clean || reject conflict
+status=$(get BLUE_LED)
+ports=$(get ETHLED)
+case "$status$ports" in 00|01|10|11) ;; *) reject unavailable;; esac
+# The vendor's top-level toggle can restart MiOT and sync other nodes.
+# Only change the local preference and call its LED service.
+# This ROM treats -P as staging only. Commit must read those deltas via -p.
+set_lamp() {
+ case "$target:$1" in
+  BLUE_LED:1) event=sys_on;;
+  BLUE_LED:0) event=sys_off;;
+  ETHLED:1) event=led_eth_on;;
+  ETHLED:0) event=led_eth_off;;
+  *) return 1;;
+ esac
+ clean && uci -q -P "$staging" set "xiaoqiang.common.$target=$1" &&
+  clean && uci -q -p "$staging" commit xiaoqiang && [ "$(get "$target")" = "$1" ] &&
+  ubus -t 2 call led_service led_ctrl "{\"status\":\"$event\"}" >/dev/null
+}
+verified() {
+ if [ "$2" = BLUE_LED ]; then
+  white=$(cat /sys/class/leds/white/brightness) || return 1
+  orange=$(cat /sys/class/leds/orange/brightness) || return 1
+  if [ "$1" = 1 ]; then [ "$white" -gt 0 ] || [ "$orange" -gt 0 ]; else [ "$white" = 0 ] && [ "$orange" = 0 ]; fi
+ else
+  # RD08 readback of the four LED modes defined in the vendor xqled profile.
+  # BusyBox timeout may keep a watchdog alive after the read. Never pass the UI lock.
+  for i in 1 2 3 4; do
+   mode=$(timeout 1 ssdk_sh debug phy get "$i" 0x40078077 9>&- | awk -F: '/\[Data\]/{print tolower($NF)}')
+   case "$1:$mode" in 0:0x8004|1:0x4|1:0x0004|1:0xa004) ;; *) return 1;; esac
+  done
+ fi
+}
+verified "$status" BLUE_LED && verified "$ports" ETHLED || reject unconfirmed
+if [ "$target" = read ]; then
+ echo "ok $status $ports"
+ exit 0
+fi
+[ "$(get "${target}_TIMER")" = 0 ] || reject schedule
+prior=$(get "$target")
+case "$target" in
+ BLUE_LED) expected="$value $ports";;
+ ETHLED) expected="$status $value";;
+esac
+[ "$prior" != "$value" ] || { echo "ok $status $ports"; exit 0; }
+
+command -v usleep >/dev/null || reject unavailable
+staging=$(mktemp -d /tmp/yx-lamp.XXXXXX)
+trap 'rm -f "$staging/xiaoqiang"; rmdir "$staging" 2>/dev/null || :' EXIT
+if set_lamp "$value" && usleep 300000; then
+ if verified "${expected% *}" BLUE_LED && verified "${expected#* }" ETHLED && clean && [ "$(get BLUE_LED) $(get ETHLED)" = "$expected" ]; then
+  echo "ok $expected"
+  exit 0
+ fi
+fi
+# Do not undo someone else's later change.
+if clean && [ "$(get "$target")" = "$value" ]; then set_lamp "$prior" || :; fi
+reject unconfirmed

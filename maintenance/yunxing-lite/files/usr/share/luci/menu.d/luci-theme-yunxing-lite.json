@@ -1,0 +1,14 @@
+{
+  "admin/status/yxhome": {
+    "action": {
+      "type": "view",
+      "path": "yunxing-lite"
+    },
+    "depends": {
+      "acl": [
+        "luci-mod-status-index"
+      ]
+    },
+    "firstchild_ineligible": true
+  }
+}

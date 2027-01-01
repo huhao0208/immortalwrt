@@ -1,0 +1,44 @@
+#!/bin/sh
+# RD08 wired AP only. No password fields and no settings mutation.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH LC_ALL=C
+exec </dev/null
+[ "$#" = 0 ] && [ "${SSH_ORIGINAL_COMMAND:-}" = yx-wifi-info ] || exit 1
+read -r peer gateway < /data/yx-access/peer
+[ "${SSH_CONNECTION%% *}" = "$peer" ] && [ -s /data/yx-access/wifi.pub ] || exit 1
+[ "$(ip -4 neigh show "$peer" dev br-lan | awk '$2=="lladdr" && $NF ~ /^(REACHABLE|DELAY|PROBE)$/ {print tolower($3)}')" = "$gateway" ] || exit 1
+reject() { printf '{"state":"%s"}\n' "$1"; exit 0; }
+[ "$(uci -q get xiaoqiang.common.NETMODE)" = lanapmode ] || reject mode
+awk '$2=="HARDWARE" && $3=="\047RD08\047"{a=1} $2=="ROM" && $3=="\0471.1.123\047"{b=1} END{exit !(a&&b)}' /usr/share/xiaoqiang/xiaoqiang_version || reject firmware
+get() { uci -q get "wireless.$1"; }
+[ "$(get hostap_mld0.mlo_enable)" = 0 ] || reject combined
+# Vendor jshn uses unset optional variables.
+set +u
+. /usr/share/libubox/jshn.sh
+json_init
+band_info() {
+ local band="$1" radio="$2" main="$3" iot="$4" name channels n
+ [ "$(get "$main.ifname")" = "$5" ] && [ "$(get "$iot.ifname")" = "$6" ] || exit 1
+ for n in "$main" "$iot"; do
+  [ "$(get "$n.device")" = "$radio" ] && [ "$(get "$n.mode")" = ap ] && [ "$(get "$n.network")" = lan ] || exit 1
+ done
+ [ "$(get "$main.bsd")" = 0 ] && [ "$(get "$radio.disabled")" = 0 ] || exit 1
+ name=$(get "$main.ssid")
+ channels=$(timeout 2 iwinfo "$6" freqlist | awk '/\(Channel [0-9]+\)$/{sub(/\)$/,"",$NF);print $NF}')
+ [ -n "$channels" ] || exit 1
+ json_add_object "$band"
+ json_add_string name "$name"
+ json_add_string disabled "$(get "$main.disabled")"
+ json_add_string iotDisabled "$(get "$iot.disabled")"
+ json_add_string channel "$(get "$radio.channel")"
+ json_add_string width "$(get "$radio.bw")"
+ json_add_string power "$(get "$radio.txpwr")"
+ json_add_array channels
+ for n in $channels; do json_add_int "" "$n"; done
+ json_close_array
+ json_close_object
+}
+band_info wifi24 wifi0 '@wifi-iface[0]' iot_2g wl1 wl17
+band_info wifi5 wifi1 '@wifi-iface[1]' iot_5g wl0 wl16
+json_dump

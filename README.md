@@ -1,7 +1,7 @@
 # 云星 Max · 中兴 SR1010
 
 [![测试构建](https://github.com/huhao0208/immortalwrt/actions/workflows/sr1010.yml/badge.svg?branch=sr1010-maint)](https://github.com/huhao0208/immortalwrt/actions/workflows/sr1010.yml)
-[使用说明](package/utils/luci-theme-yunxing/README.md) · [编译与维护](docs/build.md) · [硬件资料](target/linux/zte/README.md)
+[使用说明](package/utils/luci-theme-yunxing/README.md) · [轻量主题 2.4.6 下载与安装](maintenance/README.md) · [编译与维护](docs/build.md) · [硬件资料](target/linux/zte/README.md)
 
 面向 **ZTE / ZXSLC SR1010（ZX279133，ARM64）** 的个人维护固件。基于 ImmortalWrt 25.12.1 和 Linux 6.18.38，提供简体中文 LuCI 界面，默认使用云星 Max 主题，保留 Bootstrap 备用。
 

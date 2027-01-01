@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+[ "$#" -eq 0 ] || exit 1
+cd /etc/yx-access
+hosts=/etc/yx-access/known_hosts
+if [ -s active ]; then
+ hosts=/etc/yx-access/active
+ read -r peer alg pub mac <active
+else
+ read -r peer mac <peer
+fi
+# This compatibility profile only applies to this paired host with a pinned key.
+unset SSH_AUTH_SOCK DISPLAY
+exec /usr/bin/ssh -F /dev/null -nT -o BatchMode=yes -o ConnectTimeout=2 \
+ -o ServerAliveInterval=1 -o ServerAliveCountMax=2 -o ClearAllForwardings=yes \
+ -o IdentitiesOnly=yes -o IdentityAgent=none -o PreferredAuthentications=publickey \
+ -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
+ -o UserKnownHostsFile="$hosts" -o UpdateHostKeys=no \
+ -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa \
+ -i /etc/yx-access/key "root@$peer" yx-snapshot

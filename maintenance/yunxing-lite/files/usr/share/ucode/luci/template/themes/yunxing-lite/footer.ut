@@ -1,0 +1,9 @@
+{% if (!blank_page): %}
+<script>
+	// Standalone theme updates do not change LuCI's package timestamp.
+	L.env.resource_version = (L.env.resource_version || '') + '-yx246';
+	if (window.frameElement?.classList.contains('yx-inner')) document.body.classList.add('yx-framed');
+	L.require('yunxing-lite-menu');
+</script>
+{% endif %}
+{% include('themes/bootstrap/footer') %}

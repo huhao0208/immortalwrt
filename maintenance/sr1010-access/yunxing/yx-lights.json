@@ -1,0 +1,15 @@
+{
+  "yunxing-node-lights": {
+    "description": "Control the two indicators of the paired AP",
+    "write": {
+      "cgi-io": ["exec"],
+      "file": {
+        "/usr/libexec/yx-lights get": ["exec"],
+        "/usr/libexec/yx-lights status-on": ["exec"],
+        "/usr/libexec/yx-lights status-off": ["exec"],
+        "/usr/libexec/yx-lights ports-on": ["exec"],
+        "/usr/libexec/yx-lights ports-off": ["exec"]
+      }
+    }
+  }
+}

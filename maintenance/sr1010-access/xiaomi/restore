@@ -1,0 +1,59 @@
+#!/bin/sh
+# One attempt per boot. A revoked entry stays revoked until the next boot.
+set -eu
+umask 077
+[ -d /etc/dropbear ] || exit 0
+cd /etc/dropbear
+# A vendor recovery may block. Finish the existing management step first.
+# Keep its early exits local and preserve its failure status without skipping
+# the scheduled check for an unconfirmed change.
+pending=0
+if [ -s /data/yx-access/wifi-pending.json ] && [ -x /data/yx-access/wifi-change ]; then
+ pending=1
+fi
+set +e
+(
+set -e
+[ ! -e .yx-attempted ] || exit 0
+# Missing boot dependencies can wait. An existing authorization is a final
+# decision for this boot, even if the operator later removes it.
+if [ -e authorized_keys ] || [ -L authorized_keys ]; then
+ mkdir .yx-attempted
+ exit 0
+fi
+src=/data/yx-access/paired.pub
+[ -x /data/yx-access/snapshot ] && [ -s /data/yx-access/peer ] && [ -s "$src" ] || exit 0
+mkdir .yx-attempted || exit 1
+[ ! -e authorized_keys ] && [ ! -L authorized_keys ] || exit 0
+awk 'NR==1 && /^command="\/data\/yx-access\/snapshot",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-rsa [A-Za-z0-9+\/=]+ yx-access$/ {ok=1} END {exit !(ok && NR==1)}' "$src" || exit 1
+awk '{print}' "$src" >.yx-attempted/paired
+# Optional separate lamp identity. Missing or invalid lamp data leaves read access intact.
+lamps=/data/yx-access/lights.pub
+if [ -x /data/yx-access/lights ] && [ -s "$lamps" ] &&
+ awk 'NR==1 && /^command="\/data\/yx-access\/lights",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-rsa [A-Za-z0-9+\/=]+ yx-lights$/ {ok=1} END {exit !(ok && NR==1)}' "$lamps"; then
+ awk '{print}' "$lamps" >>.yx-attempted/paired
+fi
+wifi=/data/yx-access/wifi.pub
+if [ -x /data/yx-access/wifi-info ] && [ -s "$wifi" ] &&
+ awk 'NR==1 && /^command="\/data\/yx-access\/wifi-info",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-rsa [A-Za-z0-9+\/=]+ yx-wifi-info$/ {ok=1} END {exit !(ok && NR==1)}' "$wifi"; then
+ awk '{print}' "$wifi" >>.yx-attempted/paired
+fi
+view=/data/yx-access/view.pub
+if [ -x /data/yx-access/wifi-view ] && [ -s "$view" ] &&
+ awk 'NR==1 && /^command="\/data\/yx-access\/wifi-view",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-rsa [A-Za-z0-9+\/=]+ yx-wifi-view$/ {ok=1} END {exit !(ok && NR==1)}' "$view"; then
+ awk '{print}' "$view" >>.yx-attempted/paired
+fi
+change=/data/yx-access/change.pub
+if [ -x /data/yx-access/wifi-change ] && [ -s "$change" ] &&
+ awk 'NR==1 && /^command="\/data\/yx-access\/wifi-change",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-rsa [A-Za-z0-9+\/=]+ yx-wifi-change$/ {ok=1} END {exit !(ok && NR==1)}' "$change"; then
+ awk '{print}' "$change" >>.yx-attempted/paired
+fi
+ln .yx-attempted/paired authorized_keys
+rm .yx-attempted/paired
+)
+status=$?
+set -e
+if [ "$pending" = 1 ] && [ -s /data/yx-access/wifi-pending.json ]; then
+ /data/yx-access/wifi-change recover >/dev/null || :
+fi
+exit "$status"

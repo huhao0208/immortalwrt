@@ -1,0 +1,68 @@
+#!/bin/sh
+# Only this no-argument executable is granted to LuCI. No shell command from the caller.
+set -eu
+[ "$#" -eq 0 ] || exit 1
+umask 077
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH LC_ALL=C
+exec </dev/null
+dir=/var/run/yx-access
+[ -d "$dir" ] || mkdir -m 700 "$dir" 2>/dev/null || [ -d "$dir" ]
+cd "$dir"
+now() { read -r secs unused </proc/uptime; echo "${secs%%.*}"; }
+unavailable() { printf '{"state":"unavailable","clients":[],"retryIn":%d}\n' "${1:-10}"; }
+exec 9>lock
+flock -w 5 9 || { unavailable; exit 0; }
+serve() {
+ printf '{"state":"ok","age":%d,' "$1"
+ cat snapshot.v2
+ echo '}'
+}
+time=$(now)
+if [ -s success.v2 ] && [ -s snapshot.v2 ]; then
+ age=$((time-$(cat success.v2)))
+ if [ "$age" -ge 0 ] && [ "$age" -lt 60 ]; then serve "$age"; exit 0; fi
+fi
+# One clock and one backoff for every browser. Legacy markers have only a timestamp.
+delay=10
+if [ -s failed ] && read -r last waitsec <failed; then
+ case "$last" in ''|*[!0-9]*) last=0;; esac
+ case "$waitsec" in
+  10) delay=30;;
+  30) delay=60;;
+  60|120) delay=120;;
+  *) waitsec=10;;
+ esac
+ elapsed=$((time-last))
+ if [ "$elapsed" -ge 0 ] && [ "$elapsed" -lt "$waitsec" ]; then
+  unavailable "$((waitsec-elapsed))"; exit 0
+ fi
+ # A new visit long after a failure starts a fresh retry sequence.
+ if [ "$elapsed" -gt 300 ] || [ "$elapsed" -lt 0 ]; then delay=10; fi
+fi
+if [ -s /etc/yx-access/active ]; then
+ read -r peer alg pub mac </etc/yx-access/active
+else
+ read -r peer mac </etc/yx-access/peer
+fi
+trap 'rm -f incoming neighbors ports next' EXIT
+# Hard deadline even if a peer answers SSH but stalls before completing the frame.
+(ulimit -f 128; exec /etc/yx-access/request) >incoming 2>/dev/null 9>&- &
+pid=$!
+(sleep 4; kill -TERM "$pid" 2>/dev/null || :) </dev/null >/dev/null 2>&1 9>&- &
+guard=$!
+rc=0
+wait "$pid" || rc=$?
+kill "$guard" 2>/dev/null || :
+if [ "$rc" -eq 0 ] &&
+   ip -4 neigh show dev br-lan >neighbors &&
+   bridge -s fdb show br br-lan >ports &&
+   awk -v fields=1 -v ap="$mac" -v peer="$peer" -f /etc/yx-access/merge.awk incoming neighbors ports >next; then
+ mv next snapshot.v2
+ now >success.v2
+ rm -f failed
+ serve 0
+else
+ printf '%s %s\n' "$(now)" "$delay" >failed
+ unavailable "$delay"
+fi

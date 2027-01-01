@@ -1,0 +1,92 @@
+#!/bin/sh
+# Run only via the authenticated LuCI controller. No client-supplied paths or commands.
+set -eu
+umask 077
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH LC_ALL=C
+unset SSH_AUTH_SOCK DISPLAY
+exec </dev/null
+reply() { printf '{"state":"%s"}\n' "$1"; exit 0; }
+[ "$#" = 2 ] || exit 1
+case "$1" in prepare|confirm) ;; *) exit 1;; esac
+case "$2" in ''|*[!A-Za-z0-9+/=]*) exit 1;; esac
+[ "${#2}" -le 2048 ] || exit 1
+cd /etc/yx-access
+work=/var/run/yx-enroll
+mkdir -p "$work"
+exec 8>"$work/lock"
+flock -n 8 || reply busy
+tmp=$(mktemp -d "$work/try.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+current=known_hosts
+[ ! -s active ] || current=active
+baseline=$(sha256sum "$current"|cut -d' ' -f1)
+read -r now rest </proc/uptime
+now=${now%%.*}
+input=$(printf %s "$2" | openssl base64 -d -A)
+case "$1" in
+ prepare)
+  printf '%s\n' "$input" | awk -F'|' 'NR!=1||NF!=4||$1!="YX1"||$2!~/^192\.168\.[0-9]+\.[0-9]+$/||$3!~/^[a-f0-9:]+$/||$4!~/^AAAAB3NzaC1yc2E[A-Za-z0-9+\/=]+$/||length($4)<368||length($4)>800{exit 1}
+   {print $2,"ssh-rsa",$4,$3}' >"$tmp/host" || reply invalid;;
+ confirm)
+  [ -s "$work/ticket" ] || reply expired
+  read -r token prior start proposed <"$work/ticket"
+  [ "$input" = "$token" ] && [ "$prior" = "$baseline" ] && [ "$now" -ge "$start" ] && [ "$((now-start))" -lt 180 ] || reply expired
+  [ "$(sha256sum "$work/host"|cut -d' ' -f1)" = "$proposed" ] || reply expired
+  rm "$work/ticket"
+  mv "$work/host" "$tmp/host";;
+esac
+read -r addr alg pub mac <"$tmp/host" || reply invalid
+printf '%s\n' "$mac" | grep -Eq '^[0-9a-f][02468ace](:[0-9a-f]{2}){5}$' || reply invalid
+localip=$(ip -4 addr show dev br-lan | awk '$1=="inet" && $2~/\/24$/ {sub(/\/.*/,"",$2);print $2;exit}')
+last=${addr##*.}
+[ "${addr%.*}" = "${localip%.*}" ] && [ "$addr" != "$localip" ] && [ "$last" -ge 1 ] && [ "$last" -lt 255 ] || reply address
+case "$last" in 0*) reply address;; esac
+fp=$(printf %s "$pub" | openssl base64 -d -A | sha256sum | cut -d' ' -f1)
+read -r oldip oldalg oldkey rest <"$current"
+[ "$oldkey" != "$pub" ] || { [ "$oldip" != "$addr" ] || reply same; }
+[ ! -e pending-check ] || reply pending
+# Only contact the submitted LAN address after matching it to the local bridge.
+match_peer() {
+ [ "$(ip -4 neigh show "$addr" dev br-lan | awk '$2=="lladdr" && $NF~/^(REACHABLE|STALE|DELAY|PROBE)$/ {print tolower($3)}')" = "$mac" ]
+}
+match_peer || reply neighbor
+probe() {
+ (ulimit -f 16; exec /usr/bin/ssh -F /dev/null -nT -oBatchMode=yes -oConnectTimeout=3 -oStrictHostKeyChecking=yes \
+  -oIdentitiesOnly=yes -oIdentityAgent=none -oClearAllForwardings=yes -oPreferredAuthentications=publickey \
+  -oGlobalKnownHostsFile=/dev/null -oUserKnownHostsFile="$tmp/host" -oUpdateHostKeys=no \
+  -oHostKeyAlgorithms=+ssh-rsa -oPubkeyAcceptedAlgorithms=+ssh-rsa -i "$1" "root@$addr" "$2") >"$tmp/reply" 2>/dev/null 8>&- &
+ pid=$!
+ (sleep 6;kill -TERM "$pid" 2>/dev/null || :) </dev/null >/dev/null 2>&1 8>&- &
+ timer=$!
+ rc=0; wait "$pid" || rc=$?
+ kill "$timer" 2>/dev/null || :
+ [ "$rc" = 0 ] || reply unavailable
+}
+probe wifi-key yx-wifi-info
+jq -e '.wifi24.channels and .wifi5.channels' "$tmp/reply" >/dev/null || reply incompatible
+probe change-key 'yx-status e30='
+jq -e '.state|IN("kept","restored","idle","failed")' "$tmp/reply" >/dev/null || reply pending
+match_peer || reply neighbor
+if [ "$1" = prepare ]; then
+ token=$(cat /proc/sys/kernel/random/uuid)
+ rm -f "$work/ticket"
+ mv "$tmp/host" "$work/host"
+ proposed=$(sha256sum "$work/host"|cut -d' ' -f1)
+ echo "$token $baseline $now $proposed" >"$work/ticket"
+ jq -cn --arg id "$token" --arg addr "$addr" --arg fp "$fp" '{state:"checked",id:$id,addr:$addr,fp:$fp}'
+ exit 0
+fi
+mkdir -p /var/run/yx-access
+exec 3>/var/run/yx-access/lock 4>/var/run/yx-wifi-change.lock 5>/var/run/yx-wifi-view.lock 6>/var/run/yx-wifi-info.lock 7>/var/run/yx-lights.lock
+for fd in 3 4 5 6 7;do flock -n "$fd" || reply busy;done
+[ ! -e pending-check ] || reply pending
+[ "$(sha256sum "$current"|cut -d' ' -f1)" = "$prior" ] || reply expired
+rm -f /var/run/yx-access/success.v2 /var/run/yx-access/failed /var/run/yx-access/snapshot.v2
+read -r finish rest </proc/uptime
+[ "$((${finish%%.*}-start))" -lt 180 ] || reply expired
+cp "$current" previous.new || reply failed
+mv previous.new previous || reply failed
+cp "$tmp/host" active.new || reply failed
+mv active.new active || reply failed
+reply paired

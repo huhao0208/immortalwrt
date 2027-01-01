@@ -1,0 +1,7 @@
+086469b327cad859de90f644ac0cce20f0bea9dbce4c093ccb924e44fdcf4456  usr/share/luci/menu.d/luci-theme-yunxing-lite.json
+74256e8f83cb7442a6b36a872cb25a3eff9b2e27bfe59a7f7076b7130153b3a8  usr/share/ucode/luci/template/themes/yunxing-lite/footer.ut
+068e4ae752d8f41af39c58fee557bcfa6f6c2d4b5c56752e7833692ccd68baf7  usr/share/ucode/luci/template/themes/yunxing-lite/header.ut
+ae30909741bafe769254fbcb55d265d94b1e4eb97a7ffd6d381faa5e07efb4d8  usr/share/ucode/luci/template/themes/yunxing-lite/sysauth.ut
+646e5772746676eb24ae460e3fe2769c189ad1a36bfecc5c8b28cb1ad2cf9f81  www/luci-static/resources/view/yunxing-lite.js
+a7e39d1771c68ce4d2f45a55627420eeaa336ce119178d7126edbd32e6d538a4  www/luci-static/resources/yunxing-lite-menu.js
+cd09907c0fa9b361baf05fbc07d5f919a918c175b8cc8ab4b822bbddc54c80b5  www/luci-static/yunxing-lite/style.css

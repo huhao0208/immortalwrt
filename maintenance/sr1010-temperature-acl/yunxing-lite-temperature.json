@@ -1,0 +1,9 @@
+{
+  "luci-mod-status-index": {
+    "read": {
+      "ubus": {
+        "luci": [ "getTempInfo" ]
+      }
+    }
+  }
+}

@@ -1,0 +1,713 @@
+/* Keep the Bootstrap form controls, warnings and native dialogs. */
+:root{--yx:#008574;--yx-border:#dae6e4;--yx-paper:#fff;--yx-bg:#f5f8f7;--yx-ink:#183338;--yx-dim:#536e73}
+:root[data-darkmode=true]{--yx:#58d6c1;--yx-border:#34494c;--yx-paper:#18282a;--yx-bg:#101d1f;--yx-ink:#eef6f6;--yx-dim:#adc2c6}
+body.yunxing{background:var(--yx-bg);color:var(--yx-ink);font:15px/1.6 system-ui,sans-serif;padding-top:0}
+body.yunxing>header{background:var(--yx-paper);border-bottom:1px solid var(--yx-border);display:flex;gap:16px;align-items:center;justify-content:space-between;padding:0 4%;height:66px;margin:0 0 24px;box-sizing:border-box;overflow:visible}
+body.yunxing header .brand,body.yunxing header summary{color:var(--yx-ink);margin:0;padding:0;text-shadow:none;white-space:nowrap;cursor:pointer}
+body.yunxing header .brand{font-weight:750}
+.yx-nav,.yx-ports,.yx-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+body.yunxing .yx-nav a{display:flex;align-items:center;gap:7px;color:var(--yx-dim);text-decoration:none;padding:10px 16px;border-radius:12px;font-weight:600;text-shadow:none}
+body.yunxing .yx-nav a[aria-current],body.yunxing .yx-nav a:hover,.yx-ports .connected{color:var(--yx);background:color-mix(in srgb,var(--yx) 10%,transparent)}
+.yx-nav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7}
+.yx,.yx-card{box-sizing:border-box;min-width:0}
+.yx{max-width:1080px;margin:auto}
+.yx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px;align-items:stretch}
+.yx-card{border-radius:20px;padding:24px;background:var(--yx-paper);border:1px solid var(--yx-border);box-shadow:none}
+.yx>.yx-card{background:linear-gradient(145deg,color-mix(in srgb,var(--yx) 7%,var(--yx-paper)),var(--yx-paper) 68%)}
+.yx-card summary,.yx-card h3{font-size:17px;font-weight:650;cursor:pointer}
+.yx-card h3{cursor:default}
+.yx-speeds{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.yx-speeds .yx-row{display:grid;gap:2px;border:0}
+.yx-speeds b{font-size:clamp(16px,2vw,26px)}
+.yx-speeds span{color:var(--yx)}
+.yx-speeds .yx-row:last-child span{color:#6274cc}
+.yx-row small{width:100%}
+body.yunxing #maincontent{max-width:100%;box-sizing:border-box}
+.yx-card canvas{width:100%;height:96px;margin:10px 0}
+.yx-row,.yx a{border-top:1px solid var(--yx-border);padding:13px 0;overflow-wrap:anywhere}
+.yx a{display:block;color:var(--yx);font-weight:600}
+.yx a:after{content:'›';float:right}
+.yx input[type=search],.yx-card input[type=search]{display:block;width:100%;border-radius:12px;padding:12px;height:auto;margin-top:12px;box-sizing:border-box}
+.yx-ports,.yx-row,.yx-card small{color:var(--yx-dim);flex-wrap:wrap}
+.yx-row b{color:var(--yx-ink);font-variant-numeric:tabular-nums}
+.yx-ports span{font-size:13px;padding:6px;border-radius:8px}
+@media(max-width:850px){
+ body.yunxing{padding:70px 12px 90px}
+ body.yunxing>header{height:56px;gap:6px;position:fixed;inset:0 0 auto;width:100%}
+ body.yunxing .yx-nav{position:fixed;bottom:0;left:0;right:0;background:var(--yx-paper);border-top:1px solid var(--yx-border);padding:4px 8px calc(4px + env(safe-area-inset-bottom));z-index:22}
+ body.yunxing .yx-nav a{flex:1;flex-direction:column;font-size:12px;gap:2px;padding:6px 0}
+ .yx-grid{grid-template-columns:1fr;gap:12px;margin-top:12px}
+ .yx-card{padding:16px;border-radius:16px}
+ .yx-ports{gap:4px}
+}
+
+.yx-warning{border-left:3px solid #b16910;background:var(--yx-paper);color:var(--yx-ink);padding:12px 16px;margin:10px 0 18px;line-height:1.6}
+.yx-admin summary{cursor:pointer;padding:6px 10px;color:var(--yx-dim)}
+.yx-card input[type=search]{width:100%;box-sizing:border-box}
+
+/* Dashboard and navigation, independent of Bootstrap dark surfaces. */
+body.yunxing:has(.yx),body.yunxing>header{--yx:#007f71;--yx-border:#dae6e4;--yx-paper:#fff;--yx-bg:#f5f8f7;--yx-ink:#152f33;--yx-dim:#5b7279;color-scheme:light}
+body.yunxing:has(.yx){background:#f5f8f7;color:#152f33}
+body.yunxing:has(.yx) #maincontent{background:transparent;width:100%;padding-inline:0}
+body.yunxing .yx h2,body.yunxing .yx h3{color:var(--yx-ink);line-height:1.35;font-weight:700;margin:0;padding:0;border:0;text-shadow:none}
+body.yunxing .yx h3{font-size:17px}
+body.yunxing .yx small{color:var(--yx-dim);font:400 13px/1.5 system-ui}
+body.yunxing .yx input[type=search]{background:white;color:var(--yx-ink);border:1px solid var(--yx-border)}
+body.yunxing>header{padding:0 max(4%,(100vw - 1080px)/2);box-shadow:none;border-bottom:1px solid #e1eae9}
+body.yunxing:not(.yx-framed)>header .brand{font-size:22px;display:flex!important;align-items:center;gap:10px;letter-spacing:-.5px}
+body.yunxing>header .brand:before{content:'';width:32px;height:28px;background:var(--yx);clip-path:polygon(0 69%,29% 9%,71% 9%,100% 69%,78% 95%,22% 95%,0 69%,13% 69%,26% 85%,74% 85%,87% 69%,67% 20%,33% 20%,12% 63%,32% 63%,50% 31%,68% 63%,88% 63%,88% 74%,62% 74%,50% 51%,38% 74%,0 74%)}
+body.yunxing>header #indicators{margin-left:auto}
+body.yunxing>header #indicators [data-indicator="poll-status"]{display:inline-flex;align-items:center;justify-content:center;gap:7px;vertical-align:middle;box-sizing:border-box;min-width:100px;padding:10px 12px;margin:0;color:var(--yx-dim);background:transparent;border:0;border-radius:12px;font:600 15px/24px system-ui,sans-serif;text-shadow:none;box-shadow:none}
+body.yunxing>header #indicators [data-indicator="poll-status"]:before{content:'';width:19px;height:19px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 3v6h-6M3 21v-6h6M4 9a8.5 8.5 0 0 1 14-3l3 3M20 15a8.5 8.5 0 0 1-14 3l-3-3'/%3E%3C/svg%3E") center/contain no-repeat}
+body.yunxing>header #indicators [data-indicator="poll-status"]:is(:hover,:focus-visible){color:#007f71;background:#e7f5f2;outline-offset:2px}
+body.yunxing>header #indicators [data-indicator="poll-status"][data-style="inactive"]:before{mask:none;box-sizing:border-box;background:none;border-inline:3px solid;width:10px;height:14px;margin-inline:4.5px}
+@media(max-width:850px){body.yunxing>header #indicators [data-indicator="poll-status"]{font-size:14px;min-width:84px;padding-inline:6px}}
+.yx-dashboard{font-variant-numeric:tabular-nums}
+.yx-dashboard *{box-sizing:border-box}
+.yx-dashboard .yx-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.28fr);gap:20px;margin-top:20px}
+.yx-dashboard .yx-card{padding:24px 26px;border-radius:22px;box-shadow:0 2px 5px #15342e03}
+.yx-dashboard .yx-signal{display:grid;grid-template-columns:1.18fr 1fr;align-items:center;gap:30px;background:linear-gradient(158deg,#edfbf6,#fff 65%);padding:30px 32px 24px}
+.yx-signal>div{min-width:0}
+.yx-health,.yx-title,.yx-legend{display:flex;align-items:center;gap:14px}
+.yx-title{justify-content:space-between}
+.yx-health i{display:grid;place-items:center;color:#008866;background:#d4f6e9;border-radius:50%;font:bold 27px/1 system-ui;width:46px;height:46px}
+.yx-down i{background:#fff0dc;color:#a26416}
+body.yunxing .yx-health h2{font-size:29px;letter-spacing:-.6px}
+.yx-dashboard .yx-speeds{margin-top:20px}
+.yx-speeds span{display:block;color:var(--yx-dim);font-size:14px}
+.yx-speeds span:before,.yx-legend span:before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:#009783;margin-right:8px}
+.yx-speeds div+div span:before{background:#6675d9}
+.yx-dashboard .yx-speeds b{font-size:clamp(23px,3.1vw,34px);line-height:1.45;letter-spacing:-1px;margin-right:6px}
+.yx-dashboard canvas{width:100%;height:88px;margin:10px 0 0;display:block}
+.yx-axis{font-size:12px;color:var(--yx-dim)}
+.yx-right{border-left:1px solid var(--yx-border);padding:6px 0 0 30px}
+.yx-dashboard .yx-ports{margin:28px 0 26px;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;font-size:13px}
+.yx-ports>:is(div,a){display:grid;justify-items:center;gap:10px;color:#76898e}
+.yx-ports .yx-up{color:#00836c}
+.yx-ports>:is(div,a)>b,.yx-ports>:is(div,a)>span{font-weight:600;white-space:nowrap;padding:0}
+.yx-ports>:is(div,a)>i{display:grid;place-items:center;width:46px;height:38px;border-radius:6px;background:color-mix(in srgb,currentColor 12%,#fff)}
+.yx-ports i i{width:35px;height:21px;border:1.6px solid currentColor;background:white;display:block;position:relative}
+.yx-ports i i:before{content:'';position:absolute;top:0;left:3px;right:3px;height:7px;background:repeating-linear-gradient(90deg,currentColor 0 1.6px,transparent 1.6px 3.5px)}
+.yx-ports i i:after{content:'';position:absolute;bottom:-6px;left:8px;right:8px;height:5px;background:white;border:1.6px solid currentColor;border-top:0}
+.yx-legend{border-top:1px solid var(--yx-border);padding-top:15px;gap:18px;font-size:13px;color:var(--yx-dim)}
+.yx-legend span+span:before{background:#abbabc}
+.yx-legend small{margin-left:auto}
+.yx-meter{margin:22px 0}
+.yx-meter .yx-row{border:0;padding:0 0 8px}
+.yx-meter .yx-row b{font-size:18px}
+.yx-meter>div:last-child{height:7px;background:#edf3f2;overflow:hidden;border-radius:8px}
+.yx-meter i{display:block;height:100%;background:#0eac8e;border-radius:8px}
+.yx-meter+.yx-meter i{background:#7887d8}
+.yx-dashboard .yx-row{font-size:15px}
+.yx-compact{container-type:inline-size}
+.yx-compact .yx-title{gap:10px;min-height:32px}
+body.yunxing .yx .yx-compact .yx-title small{font-size:13px;font-weight:650;line-height:22px;color:var(--yx);background:#e6f6f1;padding:1px 9px;border-radius:9px;white-space:nowrap}
+.yx-compact .yx-title a{margin-left:auto;font-size:13px;border:none;padding:0;white-space:nowrap}
+.yx-compact .yx-title a:after{margin-left:5px}
+.yx-clients{margin-top:14px}
+.yx-compact .yx-clients{margin-top:10px}
+.yx-brief{padding:3px 0;font-size:12px;color:var(--yx-dim)}
+.yx-device{display:grid;grid-template-columns:minmax(0,1fr) 128px 98px 98px;column-gap:10px;align-items:center;border-top:1px solid var(--yx-border);min-height:47px;text-align:right;font-size:13px;font-weight:550;font-variant-numeric:tabular-nums}
+.yx-device strong,.yx-columns span:nth-child(-n+2),.yx-path{min-width:0;text-align:left;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.yx-device strong{font-size:14px;font-weight:620}
+.yx-device:not(.yx-columns) span:nth-child(3){color:var(--yx)}
+.yx-columns{border:0;min-height:30px;font-size:12px;color:var(--yx-dim);font-weight:500}
+.yx-path{font-size:12px;font-weight:500;color:var(--yx-dim)}
+.yx-path:before{display:inline-block;vertical-align:-3px;margin-right:6px;width:16px;height:16px;background:currentColor}
+.yx-wireless:before{content:'';color:#008674;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8.5 16a5.6 5.6 0 0 1 7 0M12 20h.01'/%3E%3C/svg%3E") center/contain no-repeat}
+.yx-wired:before{content:'';color:#537488;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M3 5h18v12h-5v3H8v-3H3zM7 5v5m3-5v5m4-5v5m3-5v5'/%3E%3C/svg%3E") center/contain no-repeat}
+/* Wide devices and narrow tablets can have the same card width. */
+@container (max-width:465px){
+ .yx-device{grid-template-columns:minmax(0,1fr) 92px 92px;gap:0 6px;min-height:51px}
+ .yx-columns{min-height:26px}
+ .yx-columns span:nth-child(2){display:none}
+ .yx-device strong{align-self:end}
+ .yx-path{grid-area:2/1;align-self:start;font-size:11px}
+ .yx-path:before{width:14px;height:14px;margin-right:4px}
+ .yx-device:not(.yx-columns) span:nth-child(n+3){grid-row:1/3}
+}
+@container (max-width:325px){
+ .yx-device{grid-template-columns:minmax(0,1fr) 28% 28%;column-gap:4px;font-size:12px;line-height:1.45}
+ .yx-device strong{font-size:13px}
+ .yx-path:before{display:none}
+ .yx-compact .yx-title{gap:6px}
+}
+body.yunxing:has(.yx) footer{background:none;border:none;color:#687e83;font-size:11px}
+@media(min-width:851px){body.yunxing:has(.yx){padding-inline:3%}body.yunxing:has(.yx)>header{margin-inline:-3.2%;margin-bottom:28px}}
+@media(max-width:720px){.yx-dashboard .yx-signal,.yx-dashboard .yx-grid{grid-template-columns:1fr}.yx-right{border:none;border-top:1px solid var(--yx-border);padding:18px 0 0}.yx-dashboard .yx-ports{margin:18px 0 10px}.yx-legend{display:none}.yx-dashboard .yx-speeds b{font-size:clamp(20px,6vw,28px)}.yx-dashboard .yx-speeds small{font-size:11px}.yx-health h2{font-size:24px!important}.yx-meter{margin:16px 0}.yx-compact .yx-title{gap:8px}.yx-dashboard .yx-row:last-child{padding-bottom:0}.yx-dashboard canvas{height:72px}.yx-dashboard .yx-card{border-radius:18px}}
+body.yunxing #view>.yx-card{max-width:1080px;margin:auto}
+body.yunxing #view>.yx-card h3{margin:0 0 5px;color:var(--yx-ink);font-size:22px}
+body.yunxing .yx-clients .yx-row{position:relative;padding:14px 0 14px 44px;gap:4px 12px}
+.yx-clients .yx-row:before{content:'';position:absolute;left:0;top:20px;width:30px;height:30px;border-radius:9px;background:#e5f6f1}
+.yx-clients .yx-row:after{content:'';position:absolute;left:7px;top:28px;width:14px;height:10px;border:1.5px solid #128271;border-radius:2px;box-shadow:0 5px 0 -4px #128271}
+.yx-clients .yx-row span{color:var(--yx-ink);font-weight:600}
+.yx-clients .yx-row b{font-size:14px;color:var(--yx)}
+.yx-clients .yx-row small{font-size:12px;color:var(--yx-dim)}
+body.yunxing .yx:not(.yx-dashboard) .yx-grid{align-items:start}
+body.yunxing .yx:not(.yx-dashboard) a{color:var(--yx-ink);text-decoration:none;font-size:15px;font-weight:500}
+body.yunxing .yx:not(.yx-dashboard) a:hover{color:var(--yx)}
+.yx details[open] summary,.yx:not(.yx-dashboard) h3{padding-bottom:14px!important}
+.yx-shortcuts{display:flex;gap:14px;flex-wrap:wrap;margin:16px 0}
+body.yunxing .yx .yx-shortcuts a{background:#e0f5ef;color:#006d5d;border:0;padding:12px 18px;border-radius:12px}
+.yx-shortcuts a:after{margin-left:15px}
+body.yunxing .yx a[hidden]{display:none}
+@media(max-width:480px){body.yunxing #view>.yx-card{padding:16px}body.yunxing .yx-clients .yx-row{padding-left:36px;font-size:14px}.yx-clients .yx-row small{overflow-wrap:anywhere}}
+/* Common LuCI surfaces. Keep original controls, visibility and validation. */
+body.yunxing{background:var(--yx-bg);color:var(--yx-ink);padding-inline:3%;min-height:100vh;box-sizing:border-box}
+body.yunxing #maincontent{background:none;width:100%;max-width:1080px;margin-inline:auto;padding-inline:0;min-width:0}
+body.yunxing h2,body.yunxing h3,body.yunxing legend{color:var(--yx-ink);font-weight:680;text-shadow:none;letter-spacing:-.25px}
+body.yunxing h2{font-size:23px;line-height:1.4;margin-bottom:14px}
+body.yunxing h3,body.yunxing legend{font-size:17px}
+body.yunxing footer{background:none;border:0;color:var(--yx-dim);font-size:11px;margin:28px auto;max-width:1080px}
+body.yunxing #view>.cbi-map,body.yunxing #view:has(>.controls),body.yunxing #view:has(>h2):not(:has(.yx)),body.yunxing #view>.cbi-section,body.yunxing #view>.cbi-tblsection,body.yunxing #view>.cbi-map-tabbed,body.yunxing .modal:not(.login){background:var(--yx-paper);border:1px solid var(--yx-border);border-radius:19px;padding:24px;box-shadow:0 2px 6px #15342e03;box-sizing:border-box;min-width:0}
+body.yunxing #view .cbi-section,body.yunxing #view .cbi-section-node{box-shadow:none;border-radius:12px}
+body.yunxing #view .cbi-map .cbi-section{margin:14px 0}
+body.yunxing :is(.cbi-map-descr,.cbi-value-description,.cbi-section-descr){color:var(--yx-dim);line-height:1.65;font-size:13px}
+body.yunxing :is(.cbi-tabmenu,.tabs){box-shadow:none;border:0;border-bottom:1px solid var(--yx-border);background:none;display:flex;align-items:end;gap:3px;flex-wrap:wrap;margin:8px 0 19px;padding:0}
+body.yunxing :is(.cbi-tabmenu,.tabs)>li{border:none!important;background:none!important;box-shadow:none;margin:0;padding:0}
+body.yunxing :is(.cbi-tabmenu,.tabs)>li>a{color:var(--yx-dim);border:none;border-bottom:3px solid transparent;box-shadow:none;padding:10px 14px;line-height:1.5;background:none;font-size:14px;text-shadow:none}
+body.yunxing :is(.cbi-tabmenu,.tabs)>li:is(.cbi-tab,.active)>a{color:var(--yx);border-bottom-color:var(--yx);font-weight:650}
+body.yunxing :is(.btn,.cbi-button,button:not(.unstyled)){border-radius:9px;box-shadow:none;text-shadow:none;background-image:none;min-height:34px;line-height:1.4;font-weight:550;white-space:normal}
+body.yunxing :is(.cbi-button-apply,.cbi-button-save,.cbi-button-positive,.cbi-button-add,.cbi-button-action):not([disabled]){background:#008574;color:white;border-color:#008574}
+body.yunxing :is(.cbi-button-negative,.cbi-button-remove,.cbi-button-reset):not([disabled]){background:#fff7f5;color:#ad3b2b;border-color:#edccc6}
+body.yunxing :is(.btn,.cbi-button):not([disabled]):hover{filter:brightness(.96)}
+body.yunxing :is(input[type=text],input[type=password],input[type=number],input[type=search],textarea,select,.cbi-dropdown){border-radius:9px;border:1px solid #cadbd9;box-shadow:none;max-width:100%;color:var(--yx-ink)}
+body.yunxing :is(input,textarea,select,.cbi-dropdown):focus{border-color:var(--yx);outline:2px solid #00857424;outline-offset:1px}
+body.yunxing input:is([type=checkbox],[type=radio]){accent-color:var(--yx)}
+body.yunxing :is(input,textarea,select).cbi-input-invalid{border-color:#c83c32!important}
+body.yunxing .cbi-page-actions{border-top:1px solid var(--yx-border);background:none;padding:16px 0;margin:16px 0;box-shadow:none}
+body.yunxing .table{border-collapse:separate;border-spacing:0;max-width:100%;box-shadow:none}
+body.yunxing .table .tr>.th{background:#eff6f5;color:#496467;border-color:var(--yx-border);font-size:13px;font-weight:600;text-shadow:none;padding:10px}
+body.yunxing .table .tr>.td{border-color:#e2eceb;line-height:1.6;padding:12px 10px;font-size:14px}
+body.yunxing .table .tr:not(.placeholder):hover>.td{background:#f6fbfa}
+body.yunxing .ifacebox{box-shadow:none;border:1px solid var(--yx-border);border-radius:12px;overflow:hidden;background:white}
+body.yunxing .ifacebox .ifacebox-head{font-weight:650;text-shadow:none;padding:8px}
+body.yunxing .ifacebox-body{padding:9px}
+body.yunxing .cbi-progressbar{border:0;border-radius:8px;background:#eaf2f1;box-shadow:none;overflow:hidden}
+body.yunxing .cbi-progressbar>div{background:#79d8c4}
+body.yunxing .alert-message{border-radius:12px;text-shadow:none;box-shadow:none;line-height:1.6}
+body.yunxing .yx-settings .yx-grid{gap:14px}
+body.yunxing .yx-settings details{padding:20px 22px;border-radius:16px}
+body.yunxing .yx-settings summary{list-style:none;line-height:30px}
+.yx-settings summary:after{content:'⌄';float:right;color:var(--yx-dim);font-size:19px}
+.yx-settings details[open] summary:after{transform:rotate(180deg)}
+body.yunxing .yx-apps .yx-grid{display:block}
+body.yunxing .yx-apps .yx-card{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:0;border:none;background:none}
+body.yunxing .yx-apps .yx-card h3{grid-column:1/-1;padding:4px 0!important}
+body.yunxing .yx-apps .yx-card a{display:flex;align-items:center;gap:14px;min-width:0;background:white;border:1px solid var(--yx-border);border-radius:16px;padding:19px;font-weight:600}
+body.yunxing .yx-apps .yx-card a:hover{border-color:#8dc8bb;box-shadow:0 4px 12px #144b4510}
+.yx-apps .yx-card a:after{margin-left:auto;color:#6d8889;font-size:18px}
+.yx-apps .yx-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#e3f6f0;color:#008574;flex:none}
+.yx-apps a:nth-of-type(3n+2) .yx-icon{color:#5b6ecc;background:#eef0fe}
+.yx-apps a:nth-of-type(3n) .yx-icon{color:#2b7396;background:#e5f3fb}
+.yx-icon svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round}
+body.yunxing[data-page="admin-system-package-manager"] .controls{background:#f6faf9;border-radius:12px;padding:14px;gap:10px;margin-block:12px;box-sizing:border-box}
+body.yunxing[data-page="admin-system-package-manager"] .table{display:block;overflow:auto}
+body.yunxing[data-page="admin-system-package-manager"] .yx-admin summary{white-space:nowrap}
+body.yunxing :is(.cbi-tabmenu,.tabs,.btn,.cbi-button,.cbi-section,.cbi-value,.tr,li,a,div)[hidden]{display:none!important}
+@media(min-width:851px){body.yunxing>header{margin-inline:-3.2%;margin-bottom:28px}}
+@media(max-width:850px){body.yunxing{padding:70px 12px 90px}body.yunxing .yx-apps .yx-card{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}body.yunxing #view>:is(.cbi-section,.cbi-map),body.yunxing #view:has(>.controls),body.yunxing #view:has(>h2):not(:has(.yx)){padding:14px;border-radius:16px}body.yunxing .table .tr>.td{padding:9px 6px}body.yunxing :is(.cbi-tabmenu,.tabs)>li>a{font-size:13px;padding:8px}}
+@media(max-width:560px){body.yunxing .yx-apps .yx-card a{padding:15px 10px;font-size:14px;gap:8px;flex-direction:column;text-align:center}body.yunxing .yx-apps .yx-card a:after{display:none}body.yunxing .yx-settings details{padding:15px 18px}body.yunxing .yx-settings .yx-grid{gap:10px}body.yunxing .table .tr>.td{overflow-wrap:anywhere}}
+
+/* Native LuCI forms, nested groups, dialogs and app-specific surfaces. */
+body.yunxing #maincontent :is(.cbi-map,.cbi-section,.cbi-section-node,.cbi-map-tabbed,.cbi-tabcontainer,.cbi-value-field){min-width:0;max-width:100%;box-sizing:border-box}
+body.yunxing #maincontent .cbi-section-node{border-color:var(--yx-border)}
+body.yunxing #maincontent .cbi-value:not(.td){padding-block:10px;border-color:#e6efee}
+body.yunxing #maincontent .cbi-value-title{color:#39565b;font-weight:550;line-height:1.65}
+body.yunxing :is(.cbi-section,.cbi-map,.modal) a:not(.btn,.cbi-button,.cbi-tooltip-container,[style]){text-underline-offset:3px}
+body.yunxing #maincontent .cbi-section-descr{margin-bottom:14px}
+body.yunxing #maincontent .cbi-section>h3{margin-block:12px 16px}
+body.yunxing .modal{max-height:88vh;overflow:auto;max-width:min(94vw,1080px)}
+body.yunxing .modal h4{color:#193d41;font-size:18px;font-weight:650;margin:0 0 14px}
+body.yunxing #tabmenu>.tabs,body.yunxing #tabmenu ul{padding:4px;gap:5px;background:#e8f0ef;border:none;border-radius:14px;width:fit-content;max-width:100%;box-sizing:border-box;flex-wrap:wrap}
+body.yunxing #tabmenu li>a{border:0;border-radius:10px;padding:8px 14px;text-shadow:none}
+body.yunxing #tabmenu li.active>a{background:white;color:var(--yx);box-shadow:0 1px 4px #12393210}
+body.yunxing #view .cbi-tblsection>.table,body.yunxing #view .table:has(.cbi-section-table-row){margin-bottom:8px}
+body.yunxing #view :is(.cbi-tblsection,.cbi-value,.cbi-section,.cbi-section-node)>table.table,body.yunxing #view>table.table{max-width:100%}
+body.yunxing #view table.table.yx-scroll{display:block!important;overflow-x:auto;max-width:100%;overscroll-behavior-inline:contain;scrollbar-width:thin}
+body.yunxing #view table.table.yx-scroll tr{min-width:0}
+body.yunxing #view .cbi-section-table-titles .th{white-space:normal}
+body.yunxing #view .cbi-section-actions .btn{margin-block:2px}
+body.yunxing #view .cbi-section-table-row .cbi-button{padding-inline:12px}
+body.yunxing #view .cbi-map .cbi-section-node>.cbi-value:not(:last-child){border-bottom:1px solid #edf3f2}
+body.yunxing #view>.cbi-map .cbi-map{border:none;padding:0;background:transparent}
+body.yunxing #view:has(>h2)>.cbi-map{border:0;padding:0}
+body.yunxing :is(.cbi-section,.cbi-map,form) textarea{box-sizing:border-box;padding:12px;border-radius:12px;line-height:1.6;max-width:100%}
+body.yunxing :is(pre,textarea#syslog,#syslog pre){font:13px/1.65 ui-monospace,monospace;background:#f6f9f9;color:#263f44;border:1px solid var(--yx-border);border-radius:12px;overflow:auto;max-width:100%;box-sizing:border-box}
+body.yunxing[data-page^="admin-status-logs"] #view :is(textarea,pre),body.yunxing[data-page="admin-services-dae-log"] #view :is(pre,textarea){padding:14px;max-height:66vh;white-space:pre;overflow:auto}
+body.yunxing[data-page="admin-status-nftables"] .nft-table{padding:18px;background:white;border:1px solid var(--yx-border);border-radius:16px;margin-bottom:16px;max-width:100%;box-sizing:border-box}
+body.yunxing .nft-chain{border-color:var(--yx-border);border-radius:12px;max-width:100%;overflow:auto}
+body.yunxing .nft-chain h4{background:#eef6f5;color:#21645f;padding:10px}
+body.yunxing[data-page^="admin-status-realtime"] #view :is(svg,object,canvas),body.yunxing[data-page^="admin-services-nlbw"] #view :is(canvas,svg){max-width:100%}
+body.yunxing[data-page^="admin-status-realtime"] #view .cbi-section,body.yunxing[data-page^="admin-services-nlbw"] #view .cbi-section{border-color:var(--yx-border);padding-block:12px}
+body.yunxing:is([data-page^="admin-system-startup"],[data-page^="admin-system-admin-sshkeys"],[data-page^="admin-network-syncdial"]) #view>div:not(.cbi-page-actions,.cbi-map,.spinning):has(h2,.cbi-tabmenu),body.yunxing[data-page^="admin-network-syncdial"] #maincontent form>.cbi-map{background:#fff;border:1px solid var(--yx-border);border-radius:18px;padding:20px;box-sizing:border-box;max-width:100%}
+body.yunxing[data-page^="admin-network-syncdial"] fieldset{min-width:0;max-width:100%;box-sizing:border-box;border-color:var(--yx-border)}
+body.yunxing[data-page^="admin-system-ttyd"] #view iframe{border:0;border-radius:14px;width:100%;max-width:100%;max-height:calc(100dvh - 230px)}
+body.yunxing:is([data-page="admin-system-reboot"],[data-page="admin-system-flash"],[data-page="admin-system-zte-fwslot"]) #view .cbi-section{padding:14px 0;border-bottom:1px solid var(--yx-border)}
+body.yunxing[data-page^="admin-network-firewall"] .zonebadge{border-radius:8px;text-shadow:none}
+body.yunxing[data-page^="admin-network-mwan3"] #view .cbi-section-node,body.yunxing[data-page^="admin-status-mwan3"] #view .cbi-section{padding-block:10px}
+body.yunxing[data-page="admin-network-network"] #view .ifacebox{min-width:94px}
+body.yunxing[data-page="admin-network-diagnostics"] #view .cbi-section .btn{margin:4px}
+body.yunxing[data-page="admin-system-package-manager"] .controls:has(.control-group){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:18px}
+body.yunxing[data-page="admin-system-package-manager"] .controls:has(.control-group)>div{width:auto!important;min-width:0;max-width:none!important;display:grid;align-content:start;gap:7px}
+body.yunxing[data-page="admin-system-package-manager"] .controls:has(.control-group)>div:first-child{grid-column:1/-1}
+body.yunxing[data-page="admin-system-package-manager"] .control-group{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+body.yunxing[data-page="admin-system-package-manager"] .control-group input{flex:1 1 110px;min-width:0;width:auto;height:34px}
+body.yunxing[data-page="admin-system-package-manager"] .controls .btn{white-space:nowrap;min-width:0;width:auto;padding-inline:12px;flex:0 0 auto}
+body.yunxing[data-page="admin-system-package-manager"] .controls:has(.pager){padding:7px 12px}
+body.yunxing[data-page="admin-system-package-manager"] .table{width:100%;display:table}
+body.yunxing[data-page="admin-system-package-manager"] .table.yx-scroll{display:block}
+body.yunxing[data-page="admin-system-package-manager"] .table .td{overflow-wrap:anywhere}
+body.yunxing[data-page="admin-system-package-manager"] .table .th{white-space:nowrap}
+body.yunxing[data-page="admin-system-package-manager"] .yx-admin summary{font-weight:600;color:var(--yx)}
+body.yunxing[data-page="admin-system-package-manager"] #view .table:has(.placeholder) .td{padding:22px 10px;text-align:center;color:var(--yx-dim)}
+@media(max-width:960px){body.yunxing[data-page="admin-system-package-manager"] .controls:has(.control-group)>div:nth-child(n+4){grid-column:1/-1}}
+@media(max-width:720px){
+ /* A full-width label still takes 180px in Bootstrap's horizontal flex row. */
+ body.yunxing :is(#maincontent,#modal_overlay) .cbi-value:not(.td){flex-flow:column nowrap;align-items:stretch;min-width:0;gap:6px;margin-bottom:6px}
+ body.yunxing :is(#maincontent,#modal_overlay) .cbi-value:not(.td)>:is(.cbi-value-title,.cbi-value-field){flex:0 0 auto;float:none;text-align:left;width:100%;min-width:0;margin:0;padding:0;box-sizing:border-box;overflow-wrap:anywhere}
+ body.yunxing :is(#maincontent,#modal_overlay) .cbi-value-title:empty{display:none}
+ body.yunxing :is(.cbi-value-field,.cbi-section-create) :is(.control-group,.cbi-dynlist,.add-item,.cbi-dropdown:not(.btn),input,select,textarea){max-width:100%;min-width:0;box-sizing:border-box}
+ body.yunxing .cbi-value-field :is(.control-group,.cbi-dynlist,.cbi-dropdown:not(.btn),input:is([type=text],[type=password],[type=number]),select){width:100%}
+ body.yunxing .cbi-value-field :is(.control-group,.add-item)>:is(button,.btn,.cbi-button){flex:none;width:auto;min-width:40px;white-space:nowrap}
+ body.yunxing .cbi-value-field :is(input:not([type=checkbox],[type=radio],[type=hidden]),select,button,.cbi-dropdown:not(.btn)),body.yunxing .yx-frequency select{min-height:40px}
+ body.yunxing .cbi-value-field .cbi-dropdown:not(.btn):not(.cbi-button){background:#fff;border:1px solid #cadbd9;border-radius:9px}
+ body.yunxing .cbi-value-field .cbi-dropdown>ul:not(.dropdown){align-items:center}
+ body.yunxing .cbi-value-field .cbi-value-description{margin-top:5px}
+ body.yunxing #maincontent .cbi-page-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:flex-end}
+ body.yunxing #maincontent .cbi-page-actions>:is(.cbi-button,.btn){margin:0;min-height:40px;white-space:nowrap;flex:0 0 auto;width:auto}
+ body.yunxing #maincontent .cbi-page-actions>button{padding-inline:11px}
+ body.yunxing :is(.cbi-tabmenu,.tabs)>li{height:auto;flex:none}
+ body.yunxing :is(.cbi-tabmenu,.tabs)>li>a{display:block;white-space:nowrap;line-height:24px}
+ body.yunxing :is(#tabmenu ul,#view .cbi-tabmenu,#view .tabs,#modal_overlay .cbi-tabmenu){flex-wrap:nowrap;max-width:100%;overflow-x:auto;scrollbar-width:thin;overscroll-behavior-inline:contain}
+ body.yunxing .yx-panelbar a{display:flex;align-items:center;min-height:40px;padding-block:0}
+ body.yunxing .yx-settings summary,body.yunxing #view .yx-process-menu summary,body.yunxing #packages details.yx-admin summary{min-height:40px;line-height:28px;box-sizing:border-box}
+ body.yunxing #view .cbi-section-table-row .cbi-button{padding-inline:9px}
+ body.yunxing #view .cbi-tblsection>.table:not(.yx-records){display:block;overflow-x:auto}
+ body.yunxing :is(.cbi-page-actions,.cbi-section-create,.cbi-section-actions)>*{max-width:100%;box-sizing:border-box}
+ body.yunxing .modal:not(.login){padding:16px;max-height:80dvh}
+ body.yunxing #tabmenu li>a{padding:8px 10px}
+ body.yunxing #view>.cbi-section{padding:14px}
+}
+@media(max-width:580px){
+ body.yunxing[data-page="admin-system-package-manager"] #view .controls:has(.control-group){grid-template-columns:minmax(0,1fr);padding:12px;gap:12px;box-sizing:border-box}
+ body.yunxing[data-page="admin-system-package-manager"] #view .controls>div{margin:0;min-width:0;box-sizing:border-box}
+ body.yunxing[data-page="admin-system-package-manager"] #view .controls .control-group{max-width:100%;min-width:0}
+ body.yunxing[data-page="admin-system-package-manager"] #view .controls :is(.btn,input[type=text]){min-height:40px}
+ body.yunxing .table .tr>.td{font-size:13px}
+ body.yunxing .cbi-page-actions{padding-bottom:24px}
+}
+body.yunxing>header #topmenu{display:none!important}
+body.yunxing>header #indicators:empty{flex:1}
+body.yunxing>header .yx-nav{margin-left:0}
+body.yunxing .yx-settings .yx-title>a{border:none;color:var(--yx-dim);font-size:14px}
+body.yunxing .yx-settings .yx-title>a:after{display:none}
+body.yunxing .yx-settings .yx-title h2,body.yunxing .yx-apps .yx-title h2{font-size:26px}
+body.yunxing .yx-settings .yx-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:20px}
+body.yunxing .yx-settings section.yx-card{padding:22px 24px 7px}
+body.yunxing .yx-settings .yx-card h3{display:flex;align-items:center;gap:10px}
+.yx-settings section h3:before{content:'';width:7px;height:18px;background:#03a18b;border-radius:4px}
+.yx-settings section+section h3:before{background:#7281da}
+body.yunxing .yx-settings a.yx-option{display:flex;align-items:center;gap:12px;font-weight:550;min-height:54px;box-sizing:border-box}
+.yx-option small{margin-left:auto;text-align:right}
+.yx-option:after{color:#78928f;font-size:18px}
+body.yunxing .yx-settings .yx-grid details{padding:16px 22px;grid-column:1/-1}
+body.yunxing .yx-settings details summary{font-weight:600;font-size:15px;color:var(--yx-ink);list-style:none}
+body.yunxing .yx-settings details summary::-webkit-details-marker{display:none}
+body.yunxing .yx-settings details[open] summary:after{transform:rotate(180deg)}
+body.yunxing .yx-settings details[open]{border-color:#b2d9d0}
+body.yunxing .yx-settings details a{font-weight:450;padding:13px 0}
+body.yunxing .yx-settings input[type=search]{margin-top:14px;height:46px;padding:10px 16px}
+@media(max-width:700px){body.yunxing .yx-settings .yx-grid{grid-template-columns:1fr;gap:12px}body.yunxing .yx-settings section.yx-card{padding:18px 18px 4px}body.yunxing .yx-settings a.yx-option{min-height:48px}body.yunxing .yx-settings .yx-grid details{padding:12px 18px}}
+@media(max-width:370px){.yx-option small{font-size:11px!important}.yx-option{font-size:14px!important}}
+@media(max-width:850px){body.yunxing>header{padding:0 18px}.yx-dashboard .yx-card{padding:18px}.yx-dashboard .yx-signal{gap:20px}.yx-right{padding-left:18px}.yx-legend{gap:10px}.yx-dashboard .yx-grid{gap:12px;margin-top:12px}.yx-dashboard .yx-speeds b{font-size:24px}.yx-ports>:is(div,a)>i{width:40px;height:34px}}
+/* Also hide the wrapper created by earlier clients during cache rollover. */
+body.yunxing>header .yx-more{display:none!important}
+
+/* Keep LuCI action labels legible, including the draggable grid editor. */
+body.yunxing #view .td.cbi-section-actions:not(#packages td){width:1%;white-space:nowrap}
+body.yunxing #view .cbi-section-actions .cbi-button{flex:none;min-width:max-content;white-space:nowrap;line-height:32px;height:34px;padding-block:0;box-sizing:border-box}
+body.yunxing #view .cbi-section-actions .drag-handle{min-width:34px;padding:0;margin-block:2px}
+body.yunxing :is(.cbi-button-edit,.btn.cbi-button-edit){background:#e6f5f1;color:#006d60;border-color:#b6ddd4}
+body.yunxing #view #packages{width:100%;table-layout:fixed}
+body.yunxing #packages :is(th,td){width:auto;overflow-wrap:anywhere;white-space:normal;text-align:left}
+body.yunxing #packages .tr>:first-child{width:23%;color:var(--yx-ink);font-weight:600}
+body.yunxing #packages .tr>.version{width:16%;color:var(--yx-dim)}
+body.yunxing #packages .tr>.size{width:106px;white-space:nowrap}
+body.yunxing #packages .tr>.cbi-section-actions{width:106px;text-align:right}
+body.yunxing #packages .td.cbi-section-actions>.btn,body.yunxing #packages details.yx-admin{display:inline-block;width:auto;min-width:0;white-space:nowrap}
+body.yunxing #packages .td>.btn.cbi-button-action{background:#edf8f5;color:#006c60;border-color:#c8e7e0}
+body.yunxing #packages .yx-description summary{cursor:pointer;color:#466266}
+body.yunxing #packages .yx-description[open] summary{font-size:0}
+body.yunxing #packages .yx-description[open] summary:after{content:'收起说明';font-size:13px;color:var(--yx)}
+body.yunxing #packages .tr>.td{line-height:1.45;padding-block:10px}
+@media(max-width:850px){
+ body.yunxing #view #packages,body.yunxing #packages tbody{display:block!important;width:100%}
+ body.yunxing #packages .tr.cbi-section-table-titles{display:none}
+ body.yunxing #packages .tr:not(.cbi-section-table-titles){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding:14px 0;border-bottom:1px solid var(--yx-border)}
+ body.yunxing #view #packages .tr>.td{display:block;width:auto;min-width:0;padding:0;border:0;background:transparent;white-space:normal}
+ body.yunxing #packages .tr>.td:before{display:none}
+ body.yunxing #packages .tr>.size,body.yunxing #packages .tr>.version{font-size:12px;color:var(--yx-dim)}
+ body.yunxing #packages .tr>.size{grid-column:2;grid-row:2;text-align:right}
+ body.yunxing #packages .tr>.cbi-section-actions{grid-column:2;grid-row:1}
+ body.yunxing #packages .tr>.td:nth-child(4){grid-column:1/-1}
+}
+
+/* Keep Bootstrap's mode menu available without the build string. */
+body>footer>span:first-child{display:none}
+body.yunxing .yx-health .yx-interval{margin:0;padding:4px 0;border:0;background:none;min-height:32px;color:#426a69;font-size:13px;line-height:1.5;cursor:pointer}
+body.yunxing .yx-health .yx-interval:hover{color:var(--yx);text-decoration:underline}
+body.yunxing .modal label.yx-frequency{display:flex;float:none;align-items:center;justify-content:space-between;gap:14px;width:100%;padding:8px 0;margin:0;text-align:left}
+body.yunxing .yx-frequency select{width:104px;margin:0}
+.yx-dashboard .yx-meter{margin:15px 0}
+.yx-dashboard .yx-speeds b{font-variant-numeric:tabular-nums}
+
+/* Isolate native LuCI forms while the outer navigation stays in place. */
+body.yunxing:has(.yx-panel){overflow:hidden}
+body.yunxing:has(.yx-panel)>header #indicators{visibility:hidden}
+.yx-panel{position:fixed;inset:66px 0 0;display:flex;flex-direction:column;background:var(--yx-bg)}
+.yx-panelbar{display:flex;align-items:center;justify-content:space-between;width:min(94%,1080px);margin:auto;min-height:46px}
+.yx-panelbar a{font-size:14px;color:var(--yx);padding:9px 0}
+.yx-panelbar a:last-child{font-size:13px;color:var(--yx-dim)}
+.yx-inner{display:block;width:100%;flex:1;min-height:0;border:0}
+.yx-wait{position:absolute;top:80px;width:100%;text-align:center;color:var(--yx-dim);pointer-events:none}
+body.yx-framed.yunxing{padding-block:0 24px}
+body.yx-framed>header :is(.brand,.yx-nav,#topmenu){display:none!important}
+body.yx-framed.yunxing>header{position:static;height:auto;padding-block:0;margin:0;border:none;background:none}
+body.yx-framed.yunxing>header #indicators:empty{display:none}
+@media(max-width:850px){
+ .yx-panel{inset:56px 0 calc(65px + env(safe-area-inset-bottom))}
+ .yx-panelbar{min-height:42px}
+}
+
+body.yunxing .yx-dashboard .yx-entry:after{content:none}
+.yx-dashboard .yx-model{margin-right:auto}
+@media(max-width:420px){.yx-dashboard .yx-model{display:none}}
+body.yunxing .yx-dashboard :is(.yx-title,.yx-health) a{display:inline-flex;align-items:center;min-height:32px}
+body.yunxing .yx-dashboard .yx-entry{padding:0;border:0;text-decoration:none;min-width:0}
+body.yunxing .yx-dashboard :is(.yx-health,.yx-title) .yx-entry{font-size:13px;color:#007c6c;font-weight:600}
+body.yunxing .yx-dashboard :is(.yx-health,.yx-title) .yx-entry:hover{text-decoration:underline}
+body.yunxing .yx-ports .yx-entry{border-radius:10px}
+body.yunxing .yx-ports .yx-entry:is(:hover,:focus-visible){background:#e4f4f0;outline:3px solid #e4f4f0}
+body.yunxing #view .table .tr.yx-selected-port>.td{background:#e0f6ef}
+body.yunxing #view .table .tr.yx-selected-port>.td:first-child{box-shadow:inset 4px 0 #008574}
+.yx-dashboard .yx-meter{margin:12px 0}
+.yx-dashboard .yx-meter+.yx-meter+.yx-meter i{background:#508bad}
+
+/* Public login screen. Keep form submission native to LuCI. */
+body:has(.yx-login){margin:0;padding:0;min-width:0;background:#f4faf8}
+.yx-login,.yx-login *{box-sizing:border-box}
+.yx-login{position:relative;isolation:isolate;display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:28px 16px;background:radial-gradient(ellipse at 50% 25%,#fff 0%,transparent 65%),linear-gradient(155deg,#e4f6f0,#f7fafb 60%,#e0f3f1);color:#153336;font:15px/1.5 system-ui,sans-serif}
+.yx-horizon{position:absolute;z-index:-1;inset:auto 0 0;width:100%;height:35%;opacity:.7}
+.yx-signin{margin:0;width:min(408px,100%);min-width:0;padding:38px 38px 40px;background:#fff;border:1px solid #dcebe7;border-radius:26px;box-shadow:0 22px 66px -24px #174f4733,0 4px 12px #14383204}
+.yx-signin .yx-mark{display:block;width:50px;height:42px;margin:0 auto;color:#008574}
+.yx-signin h1{margin:10px 0 0;padding:0;text-align:center;font:750 28px/1.3 system-ui,sans-serif;color:#153336;letter-spacing:-.8px}
+.yx-signin .yx-caption{text-align:center;margin:6px 0 28px;color:#60777a;font:14px/1.5 system-ui,sans-serif}
+.yx-signin .yx-login-error{color:#a33729;background:#fff3ef;border-radius:10px;padding:10px 12px;margin:-8px 0 18px;font:14px/1.55 system-ui,sans-serif}
+.yx-signin label{display:block;float:none;width:auto;text-align:left;padding:0;margin:0 0 7px;font:600 14px/1.5 system-ui,sans-serif;color:#304c50}
+.yx-field{position:relative;display:flex;align-items:center}
+.yx-field+label{margin-top:18px}
+.yx-field svg{display:block;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;width:20px;height:20px}
+.yx-field>svg{position:absolute;left:14px;color:#617e7f;pointer-events:none}
+.yx-field>input{min-width:0;width:100%;height:48px;border-radius:12px;color:#173639;background:#f9fbfb;box-shadow:none;border:1px solid #ccdeda;padding:0 14px 0 44px;margin:0;font:16px system-ui,sans-serif}
+.yx-field>#luci_password{padding-right:48px}
+.yx-field>input:focus{background:white;border-color:#008574;box-shadow:0 0 0 3px #00857419;outline:0}
+.yx-signin button{display:grid;place-items:center;cursor:pointer;border:0;margin:0;padding:0;background:none;box-shadow:none;text-shadow:none}
+.yx-signin .yx-eye{position:absolute;right:2px;width:44px;height:44px;color:#60797a;border-radius:10px}
+.yx-signin .yx-eye[hidden],.yx-field input[type=password]+button .yx-slash{display:none}
+.yx-signin .yx-eye:hover{color:#007567}
+.yx-signin .yx-submit{width:100%;height:48px;background:#007e6d;color:#fff;font:650 16px system-ui,sans-serif;border-radius:12px;margin-top:26px}
+.yx-signin .yx-submit:hover{background:#006f60}
+.yx-signin button:focus-visible{outline:3px solid #309c92;outline-offset:3px}
+.yx-signin .yx-submit:disabled{cursor:progress;opacity:.75}
+@media(max-width:480px),(max-height:580px){
+ .yx-login{padding-block:16px}
+ .yx-signin{padding:26px 22px 28px;border-radius:21px}
+ .yx-signin .yx-caption{margin-bottom:20px}
+ .yx-signin .yx-mark{width:42px;height:35px}
+ .yx-horizon{height:25%}
+}
+
+/* Bootstrap paints white labels over gradients. Supply a solid surface for every intent. */
+body.yunxing :is(.btn.primary,.btn.success,.btn.info,.cbi-button-action.important,.cbi-button-positive.important),
+#modal_overlay .btn.primary{background:#007967;color:#fff;border-color:#007967;--on-color:white}
+body.yunxing :is(.btn.error,.btn.danger,.cbi-button-negative.important){background:#b5372d;color:#fff;border-color:#b5372d}
+body.yunxing :is(.btn,.cbi-button):disabled{opacity:1;background:#f2f5f5;color:#647578;border-color:#dce5e5;cursor:not-allowed}
+body.yunxing :is(button,.btn,.cbi-button,a,summary):focus-visible,#modal_overlay .btn:focus-visible{outline:3px solid #309c92;outline-offset:3px}
+body.yunxing .alert-message:not(.modal){padding:12px 16px;overflow-wrap:anywhere}
+body.yunxing .alert-message:is(.info,.notice){background:#eef6fa;color:#254f69;border:1px solid #d1e5ef}
+body.yunxing .alert-message.warning{background:#fff6e5;color:#804907;border:1px solid #f3dfb9}
+body.yunxing .alert-message:is(.error,.danger){background:#fff1ee;color:#912a22;border:1px solid #f4d6cd}
+body.yunxing .alert-message.success{background:#ecf8f4;color:#12614e;border:1px solid #c9ebdf}
+body.yunxing .alert-message a:not(.btn){color:inherit;text-decoration:underline}
+body.yunxing #view>div.spinning:first-child{--on-color:#007e6d;color:#476567;font-size:14px;line-height:32px;margin:12vh auto}
+body.modal-overlay-active #modal_overlay{display:flex;flex-direction:column;background:rgba(13,36,40,.44);padding:16px;box-sizing:border-box}
+#modal_overlay>.modal[role=dialog]{margin:auto;box-sizing:border-box;flex:none;width:100%;max-width:490px;border:1px solid #dbe8e5;border-radius:20px;background:#fff;color:#19383b;padding:26px;max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 20px 64px #102e3933}
+#modal_overlay>.modal:has(.cbi-map,.cbi-section,.table,textarea,pre,.cbi-tabmenu,.cbi-value,.cbi-modal,form){max-width:960px}
+#modal_overlay>.modal>h4{font:700 19px/1.4 system-ui,sans-serif;letter-spacing:0;margin:0 0 15px;overflow-wrap:anywhere}
+#modal_overlay>.modal>p{font:14px/1.65 system-ui,sans-serif;color:#466164;overflow-wrap:anywhere}
+#modal_overlay>.modal>:is(.button-row,.right):last-child{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:9px;margin:22px 0 0}
+#modal_overlay>.modal>:is(.button-row,.right)>:is(button,.btn,.cbi-button){box-sizing:border-box;min-height:38px;line-height:1.5;font-size:14px;font-weight:600;width:auto;min-width:70px;margin:0;padding:8px 15px;border-radius:10px;text-shadow:none}
+#modal_overlay>.modal.yx-expiry{max-width:390px;text-align:center;padding:32px}
+#modal_overlay>.yx-expiry>h4{margin-bottom:8px;font-size:21px}
+#modal_overlay>.yx-expiry>h4:before{content:'';display:block;margin:0 auto 18px;width:52px;height:52px;border-radius:50%;background:#e4f6f1 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 24 24' fill='none' stroke='%23007e6d' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center no-repeat}
+#modal_overlay>.yx-expiry>.alert-message.warning{background:none;border:0;box-shadow:none;margin:0;padding:0;color:#526c70;font:14px/1.65 system-ui,sans-serif;text-align:center}
+#modal_overlay>.yx-expiry>.right>.btn.primary{width:100%;padding:11px;cursor:pointer;text-align:center;font-size:15px}
+#modal_overlay>.yx-expiry>.right>.btn.primary:hover{background:#006b5c}
+body.yunxing[data-page^="admin-services-ddns"] #maincontent .cbi-value[id*="-_no_"]{display:block;padding:14px 16px;background:#f1f7f7;border-radius:12px;margin:12px 0}
+body.yunxing[data-page^="admin-services-ddns"] #maincontent .cbi-value[id*="-_no_"] :is(.cbi-value-title,.cbi-value-field){display:block;float:none;width:auto;margin:0;text-align:left;color:#486467;font-size:14px}
+@media(max-width:520px){
+ body.modal-overlay-active #modal_overlay{padding:10px}
+ #modal_overlay>.modal[role=dialog]{padding:18px;min-width:0;border-radius:16px}
+ #modal_overlay>.modal.yx-expiry{padding:26px 20px}
+ #modal_overlay>.modal>:is(.right,.button-row)>:is(button,.btn,.cbi-button){min-height:42px;flex:1 1 auto;padding:9px 12px}
+}
+
+/* Native tables use both .btn and .cbi-button, with different Bootstrap defaults. */
+body.yunxing #view .td.cbi-section-actions>div>.btn{white-space:nowrap;flex:0 0 auto;min-width:max-content}
+body.yunxing #view .td.cbi-section-actions>div:not(.btn,.cbi-dropdown){gap:4px;align-items:center;justify-content:flex-end;flex-wrap:nowrap}
+body[data-page="admin-status-processes"] #view>.cbi-map-descr{display:none}
+.yx-process-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;color:#587174;margin:0 0 18px;font-size:14px}
+body.yunxing #view .yx-process-tools input{height:40px;width:min(100%,330px);margin:0;border-radius:11px;background:#f8fbfa;box-shadow:none}
+body.yunxing[data-page="admin-status-processes"] #view table.table{width:100%;display:table!important;table-layout:fixed}
+body[data-page="admin-status-processes"] #view table .tr>:is(.td,.th){padding:8px 12px;vertical-align:middle;text-align:left}
+body[data-page="admin-status-processes"] #view table .tr>:nth-child(1){width:78px;color:var(--yx-dim)}
+body[data-page="admin-status-processes"] #view table .tr>:nth-child(2){width:100px;overflow-wrap:anywhere}
+body[data-page="admin-status-processes"] #view table .tr>:nth-child(3){width:auto;overflow-wrap:anywhere}
+body[data-page="admin-status-processes"] #view table .tr>:is(:nth-child(4),:nth-child(5)){width:92px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+body[data-page="admin-status-processes"] #view table .tr>:nth-child(6){width:110px!important;text-align:right}
+body[data-page="admin-status-processes"] #view .yx-process>.td{background:white;border-color:#edf2f1}
+body[data-page="admin-status-processes"] #view .yx-process:hover>.td{background:#f4faf8}
+body[data-page="admin-status-processes"] #view .yx-process>.td:nth-child(3){font:13px/1.55 ui-monospace,monospace}
+body.yunxing #view .yx-process-menu{display:block;width:100%;border:0;padding:0;margin:0}
+body.yunxing #view .yx-process-menu summary,.yx-command summary{padding:6px 0;color:#007866;font:600 14px/1.5 system-ui,sans-serif;cursor:pointer}
+body.yunxing #view .yx-process-menu summary{list-style:none}
+.yx-process-menu summary:after{content:'⌄';margin-left:6px}
+.yx-process-menu[open] summary:after{content:'⌃'}
+body.yunxing #view .yx-process-menu>div{display:grid;gap:6px}
+body.yunxing #view .yx-process-menu button.btn{width:100%;font-size:13px;margin:0;padding:5px 7px;white-space:nowrap;flex:none;min-height:38px}
+body.yunxing #view .yx-process-menu .cbi-button-action{color:#36575a;background:white;border-color:#c8d7d7}
+.yx-command summary{font:inherit;color:#25454a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.yx-command[open]>span{display:block;margin-top:6px;white-space:pre-wrap;color:#516b71}
+@media(max-width:740px){
+ body.yunxing[data-page="admin-status-processes"] #view table.table,body[data-page="admin-status-processes"] #view tbody{display:block!important}
+ body[data-page="admin-status-processes"] #view table .table-titles{display:none}
+ body[data-page="admin-status-processes"] #view .yx-process:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:2px 10px;padding:8px 0 12px;border-bottom:1px solid #dce7e5}
+ body[data-page="admin-status-processes"] #view table .tr.yx-process>.td:nth-child(n){display:block;width:auto!important;padding:0;border:0;background:transparent;font-size:13px;min-width:0}
+ body[data-page="admin-status-processes"] #view .yx-process>.td:nth-child(3){grid-row:1;grid-column:1/4;align-self:center}
+ body[data-page="admin-status-processes"] #view table .tr.yx-process>.td:nth-child(6){grid-row:1;grid-column:4;min-width:66px;overflow:visible}
+ body[data-page="admin-status-processes"] #view .yx-process>.td[data-title]:before{display:inline;content:none}
+ body[data-page="admin-status-processes"] #view .yx-process>.td:nth-child(2){grid-row:2;grid-column:2;color:var(--yx-dim)}
+ body[data-page="admin-status-processes"] #view .yx-process>.td:nth-child(1):before{content:'PID '}
+ body[data-page="admin-status-processes"] #view .yx-process>.td:nth-child(4):before{content:'CPU '}
+ body[data-page="admin-status-processes"] #view .yx-process>.td:nth-child(5):before{content:'内存 '}
+}
+
+body.yunxing .yx-health>.yx-entry{margin-left:auto;white-space:nowrap;align-self:flex-start;line-height:2.5}
+body.yunxing .yx-health>i{flex:none}
+@media(max-width:400px){
+ .yx-dashboard .yx-health{gap:8px}
+ .yx-dashboard .yx-health>i{width:34px;height:34px;font-size:21px}
+ body.yunxing .yx-dashboard .yx-health h2{font-size:20px}
+ body.yunxing .yx-health .yx-interval,body.yunxing .yx-dashboard .yx-health>.yx-entry{font-size:12px}
+}
+@media(max-width:340px){.yx-dashboard .yx-health>i{display:none}}
+
+/* Secondary actions stay quiet. Keep LuCI's split Apply menu and event handlers. */
+body.yunxing .control-group>:is(.btn,.cbi-button){min-width:34px}
+body.yunxing[data-page^="admin-system-startup"] #view .td.cbi-section-actions .btn.cbi-button-action:not(:disabled){background:#fff;color:#31575a;border-color:#d1e0de}
+body.yunxing .cbi-page-actions .cbi-button-save:not(:disabled){color:#006e61;background:#e9f7f4;border-color:#c2e3de}
+body.yunxing .cbi-page-actions .cbi-button-reset:not(:disabled){color:#486065;background:white;border-color:#d6e2e1}
+body.yunxing .cbi-page-actions .cbi-dropdown.btn>.open{min-width:28px}
+body.yunxing :is(.cbi-dropdown[open]>.dropdown,.cbi-dropdown[open]>.dropdown>li){border-color:#d1e3e1}
+body.yunxing .cbi-dropdown[open]>.dropdown{border-radius:10px;box-shadow:0 6px 18px #183a381f}
+body.yunxing .cbi-dropdown[open]>.dropdown>li{padding-block:8px}
+body.yunxing .cbi-dropdown[open]>.dropdown>li:is(.focus,:hover){color:#006c5c;background:#e2f5f0}
+body.yunxing #modal_overlay .modal:has(.cbi-map)>.button-row:last-child{background:white;border-top:1px solid var(--yx-border);padding-top:12px}
+body.yunxing #view .yx-process-tools span{font-variant-numeric:tabular-nums}
+body.yunxing #view .yx-process-tools+p:not([hidden]){margin:16px auto;color:var(--yx-dim)}
+body.yunxing .yx-panelbar a:focus-visible{outline-offset:1px}
+body.yunxing .yx-inner:focus-visible{outline-offset:-3px}
+body.yunxing #view .yx-settings [data-panel],body.yunxing #view .yx-apps [data-panel]{scroll-margin-block:90px}
+@media(max-width:720px){
+ /* Keep the original sortable headers as a horizontal control above the records. */
+ body.yunxing #view .yx-records>thead{display:block}
+ body.yunxing #view .yx-records>thead>.tr{display:none}
+ body.yunxing #view :is(.yx-records,.yx-records>thead,.yx-records>tbody)>.tr:is(.table-titles,.cbi-section-table-titles):has(>[data-sortable-row]){display:flex;flex-wrap:nowrap;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:thin;margin:0 0 10px;padding:0;border:0}
+ body.yunxing #view .yx-records .tr>.th[data-sortable-row]{display:block;flex:0 0 auto!important;min-width:max-content!important;width:auto!important;margin:0;padding:8px 10px;border-radius:8px;white-space:nowrap;line-height:20px;border:0}
+ body.yunxing #view .yx-records .tr:has(>[data-sortable-row])::before{content:'排序';display:block;flex:none;color:var(--yx-dim);font-size:12px}
+ body.yunxing #view .yx-records:not(:has(>tbody>.tr:not(.placeholder,.table-titles,.cbi-section-table-titles)~.tr>td,>.tr:not(.table-titles,.cbi-section-table-titles,.placeholder)~.tr>td)) .tr:has(>[data-sortable-row]){display:none!important}
+ body.yunxing #view .yx-records .tr>.th[data-sortable-row] br{display:none}
+ body.yunxing #view .yx-records .tr>.th[data-sort-direction]{background:#d9f3ed;color:#006c60}
+ body.yunxing #view .yx-records .tr>.th.cbi-section-actions:not(:has(a,input,button)){display:none}
+ body.yunxing #view table.table.yx-records,body.yunxing #view table.yx-records>tbody{display:block!important;width:100%;overflow:visible;box-sizing:border-box}
+ body.yunxing #view :is(.yx-records,.yx-records>tbody)>.tr:is(.table-titles,.cbi-section-table-titles,.cbi-section-table-descr){display:none}
+ body.yunxing #view :is(.yx-records,.yx-records>tbody)>.tr:not(.table-titles,.cbi-section-table-titles,.cbi-section-table-descr,.placeholder,[hidden],.hidden){display:block;margin:0 0 12px;padding:8px 12px;background:#f8fbfa;border:1px solid #dde9e7;border-radius:13px}
+ body.yunxing #view :is(.yx-records,.yx-records>tbody)>.tr>.td:not([hidden],.hidden){display:block;box-sizing:border-box;max-width:100%;width:100%!important;padding:5px 0;margin:0;line-height:1.55;background:none;text-align:left;border:0;white-space:normal;overflow-wrap:anywhere;overflow:visible;min-width:0!important}
+ body.yunxing #view :is(.yx-records,.yx-records>tbody)>.tr>.td[data-title]:not([data-title=""]):before{content:attr(data-title);display:block;float:left;width:35%;margin-right:4%;color:#536e73;font-size:13px;font-weight:500;line-height:1.55;overflow-wrap:anywhere}
+ body.yunxing #view :is(.yx-records,.yx-records>tbody)>.tr>.td[data-title]:after{content:'';display:block;clear:both}
+ body.yunxing #view :is(.yx-records,.yx-records>tbody)>.tr>.td.cbi-section-actions{padding-top:8px;margin-top:6px;border-top:1px solid #dfebe9}
+ body.yunxing #view .yx-records .td.cbi-section-actions>div:not(.btn,.cbi-dropdown){flex-wrap:wrap;gap:6px}
+ body.yunxing #view .yx-records .td.cbi-section-actions :is(.btn,.cbi-button){height:auto;min-height:38px;margin:0;padding-inline:9px}
+ body.yunxing #view .yx-records .td.cbi-section-actions .drag-handle{margin-right:auto;min-width:38px}
+ body.yunxing #view .yx-records .tr.yx-selected-port{border-color:#50baaa;background:#e3f6f1}
+ body.yunxing #view .yx-records .tr.yx-selected-port>.td:first-child{box-shadow:none}
+ body.yunxing #view table.yx-scroll:not(.yx-records) .th{min-width:5em;word-break:normal}
+ body.yunxing #view .yx-records .td .ifacebox{margin:0;width:100%;box-sizing:border-box}
+ body.yunxing #view .yx-records .td :is(.ifacebox-body,.ifacebox-head){white-space:normal}
+ body.yunxing .yx-health .yx-interval,body.yunxing .yx-dashboard :is(.yx-health,.yx-title) a{min-height:38px}
+}
+@media(max-width:720px){
+ /* LuCI may leave inline min-width values on cells after a resize. Empty lists have no sort targets. */
+ body.yunxing #view table.table:not(#packages):has(.tr.placeholder):not(:has(.tr:not(.placeholder)>td,th input,th button,th a)) :is(thead,.tr.table-titles){display:none}
+ body.yunxing #view table.cbi-section-table .tr.placeholder,body.yunxing #view table.cbi-section-table .tr.placeholder>.td{display:block;width:100%!important;min-width:0!important;box-sizing:border-box}
+ body.yunxing #view table.cbi-section-table .tr.placeholder>.td{border:1px dashed #cfdfdc;padding:15px 10px;border-radius:10px;text-align:center;color:var(--yx-dim);background:#f8fbfa}
+ body.yunxing #view .cbi-section-create{padding:0;margin:4px 0 10px;gap:8px;max-width:100%;flex-wrap:wrap}
+ body.yunxing #view .cbi-section-create>*{margin:0;min-width:0}
+ body.yunxing #view :is(.cbi-section-create,.add-item)>.cbi-button,body.yunxing #view .toggle-lookups{flex:none;width:auto;min-height:40px;padding-inline:12px;white-space:nowrap}
+ body.yunxing #view .cbi-dynlist .add-item>input{min-width:0;min-height:40px}
+ body.yunxing #view .cbi-dynlist .add-item>.btn{padding-inline:8px;min-width:40px}
+ body.yunxing #view .alert-message{max-width:100%;box-sizing:border-box}
+ body.yunxing>header #indicators.pull-right{align-items:center;flex-direction:row;flex-basis:auto;min-width:0}
+ body.yunxing #view .yx-records .td[data-title]:before{display:block}
+ body.yunxing #view .yx-records .td.right[data-title]:before{text-align:left}
+ body.yunxing #view table.cbi-section-table:has(.tr.placeholder)>tbody{display:block;width:100%}
+ body.yunxing[data-page^="admin-system-startup"] #view .yx-records .td.cbi-section-actions>div:not(.btn,.cbi-dropdown){display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+ body.yunxing[data-page^="admin-system-startup"] #view .yx-records .td.cbi-section-actions>div>.btn{grid-column:span 2;min-width:0;padding-inline:4px}
+ body.yunxing[data-page^="admin-system-startup"] #view .yx-records .td.cbi-section-actions>div>.btn:nth-child(n+4){grid-column:span 3}
+ body.yunxing .cbi-value-field .control-group{height:auto;min-height:40px}
+ body.yunxing .cbi-value:not(.td)>label.cbi-value-title{display:block}
+ body.yunxing :is(#view,#modal_overlay) .td.cbi-section-actions>div:not(.btn,.cbi-dropdown){flex-wrap:wrap}
+ body.yunxing :is(#view,#modal_overlay) table:not(.yx-records) .tr:is(.table-titles,.cbi-section-table-titles):has(th a,th input,th button){display:flex;flex-wrap:wrap;gap:8px}
+ body.yunxing :is(#view,#modal_overlay) table:not(.yx-records) .tr:is(.table-titles,.cbi-section-table-titles):has(th a,th input,th button)>.th{width:auto!important;min-width:0!important;flex:0 1 auto;line-height:1.5}
+ body.yunxing #view table.cbi-section-table:has(.placeholder) .tr.cbi-section-table-titles:has(th a.cbi-title-ref)>.th:not(:has(a,input,button)){display:none}
+ body.yunxing #view table.cbi-section-table:has(.placeholder) .tr.cbi-section-table-titles:has(th a.cbi-title-ref)>.th a:after{content:' ↗'}
+ body.yunxing[data-page^="admin-status-mwan3"] #view .cbi-section>div:has(>.alert-message){display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}
+ body.yunxing[data-page^="admin-status-mwan3"] #view .cbi-section>div>.alert-message{width:100%!important;margin:0!important}
+ body.yunxing[data-page="admin-network-diagnostics"] #view table:has(.diag-action),body.yunxing[data-page="admin-network-diagnostics"] #view table:has(.diag-action) :is(tbody,.tr){display:block!important;overflow:visible;width:100%}
+ body.yunxing[data-page="admin-network-diagnostics"] #view .tr>.td:has(.diag-action){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 0;width:100%;box-sizing:border-box}
+ body.yunxing #view .td:has(.diag-action)>input{min-width:0;width:100%;box-sizing:border-box;height:40px}
+ body.yunxing #view .diag-action :is(.cbi-button,.btn){min-height:40px;white-space:nowrap;margin:0}
+}
+@media(max-width:400px){
+ body.yunxing[data-page="admin-network-diagnostics"] #view .tr>.td:has(.diag-action){grid-template-columns:minmax(0,1fr);gap:6px}
+ body.yunxing #view .diag-action :is(.cbi-button,.btn){width:100%;box-sizing:border-box}
+}
+/* Device access is supplemental. Reserve the same columns during the initial lookup. */
+.yx-device-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,24%);gap:12px;margin:16px 0 8px}
+body.yunxing .yx-device-tools :is(input[type=search],select){width:100%;min-width:0;max-width:none;box-sizing:border-box;height:42px;margin:0;padding:0 12px;border:1px solid var(--yx-border);border-radius:12px;color:var(--yx-ink);background-color:var(--yx-paper);font-size:14px}
+.yx-access-note{font-size:12px}
+body.yunxing .yx-clients .yx-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,26%) minmax(235px,25%);align-items:center;column-gap:16px}
+.yx-clients .yx-row small{grid-column:1}
+.yx-clients .yx-row b{grid-area:1/3/3/4;text-align:right;white-space:pre-wrap;font-variant-numeric:tabular-nums}
+.yx-access{grid-area:1/2/3/3;justify-self:start;font-size:12px;line-height:1.6;font-style:normal;font-weight:550;color:var(--yx);background:color-mix(in srgb,var(--yx) 8%,transparent);padding:4px 10px;border-radius:8px;white-space:pre-wrap}
+.yx-unknown{background:transparent;color:var(--yx-dim)}
+@media(max-width:820px){
+ body.yunxing .yx-clients .yx-row{grid-template-columns:minmax(0,1fr) auto}
+ .yx-clients .yx-row b{grid-area:1/2/2/3;font-size:12px}
+ .yx-clients .yx-row small{grid-column:1/-1}
+ .yx-access{grid-area:3/1/4/3;margin-top:3px;padding:2px 7px}
+ .yx-unknown{padding-left:0}
+}
+@media(max-width:540px){
+ .yx-device-tools{grid-template-columns:1fr;gap:8px}
+ body.yunxing .yx-clients .yx-row{grid-template-columns:minmax(0,1fr);gap:4px}
+ .yx-clients .yx-row b{grid-area:4/1/5/2;text-align:left}
+ .yx-access{grid-column:1}
+}
+/* Paired AP. The disclosure and controls stay mounted across device refreshes. */
+body.yunxing .yx-node [hidden],body.yunxing .yx-device-tools select[hidden]{display:none!important}
+.yx-device-tools:has(select[hidden]){grid-template-columns:minmax(0,1fr)}
+.yx-node{margin-top:16px;border-radius:15px;border:1px solid var(--yx-border);background:linear-gradient(105deg,color-mix(in srgb,var(--yx) 7%,var(--yx-paper)),var(--yx-paper))}
+body.yunxing .yx-node button.unstyled{appearance:none;box-sizing:border-box;cursor:pointer;margin:0;padding:0;min-width:0;border:0;border-radius:9px;background:none;color:var(--yx);font:inherit;font-weight:550;line-height:1.5;text-shadow:none;box-shadow:none}
+body.yunxing .yx-node button:focus-visible{outline:2px solid var(--yx);outline-offset:2px}
+body.yunxing .yx-node button:is(:disabled,[aria-disabled=true]){cursor:default;color:var(--yx-dim);opacity:.75}
+body.yunxing .yx-node button.yx-topology{display:grid;width:100%;grid-template-columns:auto minmax(105px,21%) minmax(0,1fr) auto;align-items:center;gap:18px;padding:16px 20px;text-align:left;color:var(--yx-ink);font-size:15px}
+.yx-hub,.yx-ap{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:2px 10px;overflow-wrap:anywhere}
+.yx-topology small{font-size:12px;font-weight:450}
+.yx-hub:before,.yx-ap:before{content:'';grid-row:1/3;width:28px;height:28px;background:var(--yx);mask:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Crect x='2' y='11' width='20' height='8' rx='2'/%3E%3Cpath d='M6 11V5m12 6V5M6 15h.1m3 0h.1m5 0h4'/%3E%3C/svg%3E")}
+.yx-ap:before{mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M2 7Q12 -1 22 7M6 10Q12 5 18 10M10 13Q12 11 14 13'/%3E%3Crect x='4' y='16' width='16' height='5' rx='2'/%3E%3C/svg%3E")}
+.yx-wire{display:flex;align-items:center;gap:7px;color:var(--yx-dim);font-size:12px;white-space:nowrap;font-weight:450}
+.yx-wire:before,.yx-wire:after{content:'';height:1px;flex:1;background:color-mix(in srgb,var(--yx) 42%,transparent)}
+.yx-node-toggle{display:flex;align-items:center;justify-content:center;gap:9px;font-size:13px;color:var(--yx)}
+.yx-node-toggle:after{content:'';width:6px;height:6px;transform:rotate(45deg);margin-top:-3px;border:solid currentColor;border-width:0 1.5px 1.5px 0}
+[aria-expanded=true]>.yx-node-toggle:after{transform:rotate(225deg);margin-top:4px}
+#yx-node-details{display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,1fr);border-top:1px solid var(--yx-border);padding:16px 20px;gap:20px;font-size:14px;background:var(--yx-paper);border-radius:0 0 15px 15px}
+.yx-node-info{display:grid;align-content:start;gap:6px}.yx-node-info>strong{display:flex;align-items:center;min-height:32px}
+.yx-node-meta,.yx-node-settings small,.yx-light-panel small{color:var(--yx-dim);font-size:12px;overflow-wrap:anywhere}
+.yx-node-meta{margin-top:14px;padding-top:12px;border-top:1px solid var(--yx-border)}
+.yx-node-meta:empty,.yx-light-note:empty{display:none}
+.yx-lights{display:grid;gap:4px}
+.yx-node-bands{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.yx-node-settings{display:flex;align-items:center;flex-wrap:wrap;gap:0 10px}
+body.yunxing .yx-node-settings a{display:inline-flex;align-items:center;min-height:40px;font-size:13px;color:var(--yx);font-weight:550}
+.yx-radio-on{color:var(--yx);font-size:12px;font-weight:500}
+.yx-radio-on:before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:2px;background:currentColor}
+.yx-radio-count{font-variant-numeric:tabular-nums;color:var(--yx);white-space:nowrap}
+.yx-node-bands small{grid-column:1/-1;font-size:12px;font-weight:450;overflow-wrap:anywhere}
+body.yunxing .yx-node-bands button.unstyled{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:2px 12px;min-height:40px;padding:7px 12px;text-align:left;font-size:13px;background:var(--yx-bg);border:1px solid var(--yx-border);color:var(--yx-ink)}
+body.yunxing .yx-node-bands button.unstyled:disabled{opacity:1;color:var(--yx-ink)}
+body.yunxing .yx-node-bands button.unstyled:disabled .yx-radio-count{color:var(--yx-dim)}
+body.yunxing .yx-node-bands button.unstyled[aria-pressed=true]{border-color:var(--yx);background:color-mix(in srgb,var(--yx) 10%,var(--yx-paper))}
+.yx-light-panel{border-left:1px solid var(--yx-border);padding-left:20px}
+.yx-light-head,.yx-lights>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+body.yunxing .yx-node button.yx-light-read{min-height:32px;font-size:13px}
+.yx-lights>div{font-size:13px}
+body.yunxing .yx-lights button.unstyled{display:flex;align-items:center;gap:6px;min-height:40px;color:var(--yx-dim);font-size:12px}
+.yx-lights button:after{content:'';width:36px;height:21px;flex:none;border-radius:20px;background:radial-gradient(circle at 10.5px 50%,white 7.5px,transparent 8px) #879a9c}
+body.yunxing .yx-lights button[aria-checked=true]{color:var(--yx)}
+.yx-lights button[aria-checked=true]:after{background:radial-gradient(circle at 25.5px 50%,white 7.5px,transparent 8px) var(--yx)}
+.yx-light-note{font-size:13px;margin:6px 0;line-height:1.6}
+@media(hover:hover){body.yunxing .yx-node-bands button:enabled:hover{border-color:var(--yx)}.yx-topology:hover .yx-node-toggle,.yx-light-read:enabled:hover{text-decoration:underline;text-underline-offset:4px}}
+@media(max-width:760px){
+ body.yunxing .yx-node button.yx-topology{padding:14px;gap:10px;font-size:14px}
+ #yx-node-details{grid-template-columns:minmax(0,1fr);padding:14px;gap:12px}
+ .yx-light-panel{border:0;border-top:1px solid var(--yx-border);padding:8px 0 0}
+ .yx-hub,.yx-ap{column-gap:6px}
+}
+@media(max-width:590px){
+ body.yunxing .yx-node button.yx-topology{grid-template-columns:minmax(0,1fr) auto minmax(0,1.4fr);gap:10px 6px;font-size:13px;padding-bottom:0}
+ .yx-hub,.yx-ap{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}
+ .yx-hub:before,.yx-ap:before{grid-row:auto;width:25px;height:25px}
+ .yx-wire{flex-direction:column;gap:2px;min-width:42px}
+ .yx-wire:before{display:none}
+ .yx-wire:after{width:100%;flex:auto}
+ .yx-node-toggle{grid-column:1/-1;border-top:1px solid var(--yx-border);min-height:40px}
+ body.yunxing .yx-node-bands button.unstyled{min-height:44px;column-gap:8px;padding-inline:9px}
+ body.yunxing .yx-node button.yx-light-read{min-height:40px}
+}
+
+/* Xiaomi wired AP. Shared channel settings are separate from the main SSID. */
+body.yunxing .yx-mi-entry{display:flex;align-items:center;min-height:42px;color:var(--yx);font-weight:600}
+.yx-wifi .yx-panelbar{width:100%;margin:0}
+.yx-wifi .yx-title{margin:8px 0 20px}
+.yx-wifi-body,.yx-wifi-grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.yx-wifi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.yx-wifi .yx-card h3{margin-bottom:14px}
+.yx-wifi .yx-card label{display:grid;grid-template-columns:100px minmax(0,1fr);align-items:center;gap:8px;margin:10px 0;color:var(--yx-dim)}
+body.yunxing .yx-wifi .yx-card :is(input,select){box-sizing:border-box;width:100%;min-width:0;height:42px;padding:0 10px;border:1px solid var(--yx-border);border-radius:9px;background:var(--yx-paper);color:var(--yx-ink)}
+.yx-wifi .yx-row b{overflow-wrap:anywhere;white-space:normal}
+.yx-wifi :is(p,small){color:var(--yx-dim);line-height:1.65}
+body.yunxing .yx-wifi button.unstyled{min-height:42px;color:var(--yx);font-weight:600}
+body.yunxing .yx-wifi button.yx-check{color:white;background:var(--yx);border-radius:10px;padding:0 18px;margin:10px 0}
+@media(max-width:800px){.yx-wifi-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.yx-wifi .yx-card label{grid-template-columns:minmax(0,1fr);gap:3px}}
+.yx-view-key{display:grid;grid-template-columns:100px minmax(0,1fr);align-items:center;gap:8px;color:var(--yx-dim)}
+.yx-view-key>div{position:relative;min-width:0}
+body.yunxing .yx-wifi .yx-view-key input[readonly]{padding-right:46px;margin:0;opacity:1}
+body.yunxing .yx-view-key button.yx-eye{position:absolute;right:0;top:0;width:44px;height:42px;padding:0;background:none;border:0;box-shadow:none;display:grid;place-items:center}
+.yx-eye:before{content:'';width:16px;height:16px;border:1.7px solid currentColor;border-radius:80% 0;transform:rotate(45deg);background:radial-gradient(currentColor 3px,transparent 3.5px)}
+.yx-eye[aria-pressed=true]:after{content:'';position:absolute;width:24px;height:2px;transform:rotate(45deg);background:currentColor;box-shadow:0 1px var(--yx-paper)}
+@media(max-width:420px){.yx-view-key{grid-template-columns:minmax(0,1fr);gap:3px}}
+.yx-wifi .yx-check+.yx-check{margin-inline-start:10px}
+.yx-wifi .yx-pair{margin-top:16px;padding-block:14px}
+.yx-wifi .yx-pair summary{cursor:pointer;line-height:28px;font-weight:600}
+.yx-wifi .yx-pair p{margin:8px 0}
+/* Returning from a settings page restores focus without the Bootstrap dotted border. */
+body.yunxing #view .yx :is(a.yx-option,a[data-panel],a[data-quick]):focus:not(:focus-visible){outline:none}
+body.yunxing #view .yx :is(a.yx-option,a[data-panel],a[data-quick]):focus-visible{outline:2px solid var(--yx);outline-offset:-2px;border-radius:8px}
+body.yunxing .yx-wifi details.yx-pair{margin:0 0 16px}
+.yx-pair h3{padding-top:18px;border-top:1px solid var(--yx-border);margin:16px 0 8px}
+.yx-pair code,.yx-pair textarea{display:block;box-sizing:border-box;width:100%;max-width:100%;padding:12px;background:var(--yx-paper);color:var(--yx-ink);border:1px solid var(--yx-border);border-radius:10px;overflow-wrap:anywhere;white-space:pre-wrap}
+.yx-pair textarea{resize:vertical;font-size:16px}
+.yx-pair-result code{margin-top:10px;line-height:1.65;user-select:all}
