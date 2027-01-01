@@ -46,6 +46,8 @@ def build(home, idx):
     (home/'board').write_text('zte,zx279133-sr1010\n')
     (home/'mac').write_text(f'02:00:00:00:00:0{idx}\n')
     header, source = tool.split('\n__SOURCE__\n')
+    if idx == 2:
+        header = header.replace('if command -v base64 >/dev/null; then', 'if false; then')
     header = header.replace('/tmp/sysinfo/board_name', str(home/'board')).replace('/sys/class/net/br-lan/address', str(home/'mac'))
     header = header.replace('/etc/yx-access', str(home/'yx-access')).replace('/var/run/', str(home)+'/').replace('/tmp/yx-', str(home)+'/yx-').replace('/tmp/xiaomi-', str(home)+'/xiaomi-')
     header = header.replace('set -eu', f"""set -eu

@@ -10,9 +10,25 @@ mode=${1:-generate}
 [ "$#" -le 1 ] || fail '不接受路径参数'
 case "$mode" in generate|--init|--stdout) ;; *) fail '仅支持无参数、--init 或 --stdout';; esac
 [ "$(id -u)" = 0 ] && [ "$(cat /tmp/sysinfo/board_name)" = zte,zx279133-sr1010 ] || fail '仅限云星 SR1010 管理员'
-for cmd in ssh-keygen awk sed grep tar gzip sha256sum base64 ip mktemp flock cmp; do
+for cmd in awk sed grep tar gzip sha256sum ip mktemp flock cmp; do
  command -v "$cmd" >/dev/null || fail "缺少 $cmd"
 done
+# Some ImmortalWrt images ship the OpenSSL CLI without a base64 applet.
+if command -v base64 >/dev/null; then
+ decode() { base64 -d; }
+ encode() { base64; }
+elif command -v openssl >/dev/null; then
+ decode() { openssl base64 -d; }
+ encode() { openssl base64; }
+else
+ fail '需要 base64 或 openssl'
+fi
+# ImmortalWrt may link ssh-keygen to Dropbear. It cannot read OpenSSH PEM identities.
+backend=openssh
+if ! command -v ssh-keygen >/dev/null || ssh-keygen '-?' </dev/null 2>&1 | grep -q 'Type of key to generate'; then
+ command -v openssl >/dev/null && command -v lua >/dev/null || fail '需要 OpenSSH ssh-keygen 或 OpenSSL 与 Lua'
+ backend=openssl
+fi
 d=/etc/yx-access
 [ ! -L "$d" ] || fail '身份目录异常'
 exec 8>/var/run/yx-generate.lock
@@ -20,7 +36,7 @@ flock -n 8 || fail '正在生成，请稍后重试'
 tmp=$(mktemp -d /tmp/yx-generate.XXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
-sed '1,/^__SOURCE__$/d' "$0" | base64 -d > "$tmp/source"
+sed '1,/^__SOURCE__$/d' "$0" | decode > "$tmp/source"
 [ "$(sha256sum "$tmp/source" | cut -d' ' -f1)" = '292ea6314e9aa9f37defeae9978255bbf6a63d268cd8139ff426686c25fbcb91' ] || fail '工具内容损坏'
 tar -xzf "$tmp/source" -C "$tmp"
 ip4=$(ip -4 addr show dev br-lan | awk '$1=="inet" && $2~/\/24$/ {sub(/\/.*/,"",$2);print $2}')
@@ -33,16 +49,65 @@ if [ "$mode" = --init ]; then
  [ ! -e "$d" ] || fail '已有身份目录，拒绝初始化。已有组件请直接无参数运行'
  mkdir "$tmp/keys"
  for k in $keys; do
-  ssh-keygen -q -t rsa -b 3072 -N '' -C "yx-$k" -f "$tmp/keys/$k" </dev/null
+  if [ "$backend" = openssl ]; then
+   openssl genrsa -out "$tmp/keys/$k" 3072
+  else
+   ssh-keygen -q -t rsa -b 3072 -N '' -C "yx-$k" -f "$tmp/keys/$k" </dev/null
+  fi
  done
  identity=$tmp/keys
 else
  identity=$d
 fi
+# Re-encode only OpenSSL's public RSAPublicKey (DER) as the RFC 4253 wire format.
+pem_public() {
+ openssl rsa -in "$1" -passin pass: -RSAPublicKey_out -outform DER -out "$tmp/public.der" 2>/dev/null || return 1
+ lua - "$tmp/public.der" > "$tmp/public.ssh" <<'LUA' || return 1
+local f=assert(io.open(arg[1],"rb"))
+local data=f:read("*a")
+f:close()
+local pos=1
+local function byte()
+ local v=assert(data:byte(pos))
+ pos=pos+1
+ return v
+end
+local function size(tag)
+ assert(byte()==tag)
+ local n=byte()
+ if n==129 then return byte() end
+ if n==130 then local high=byte();return high*256+byte() end
+ assert(n<128)
+ return n
+end
+local function integer()
+ local n=size(2)
+ assert(n>0 and n<=513 and pos+n-1<=#data)
+ local s=data:sub(pos,pos+n-1)
+ pos=pos+n
+ return s
+end
+local function field(s)
+ return string.char(0,0,math.floor(#s/256),#s%256)..s
+end
+local length=size(48)
+assert(length==#data-pos+1)
+local modulus=integer()
+local exponent=integer()
+assert(pos==#data+1 and #modulus>=257 and #exponent<=8)
+io.write(field("ssh-rsa"),field(exponent),field(modulus))
+LUA
+ encode < "$tmp/public.ssh" > "$tmp/public.txt" || return 1
+ tr -d '\r\n' < "$tmp/public.txt"
+}
 public() {
  key=$identity/$1
  [ -f "$key" ] && [ ! -L "$key" ] || fail "缺少独立身份 $1，已停止"
- public_line=$(ssh-keygen -y -P '' -f "$key" </dev/null) || fail "无法获取 $1 公钥"
+ if [ "$backend" = openssl ]; then
+  public_line="ssh-rsa $(pem_public "$key")"
+ else
+  public_line=$(ssh-keygen -y -P '' -f "$key" </dev/null) || fail "无法获取 $1 公钥"
+ fi
  pub=$(printf '%s\n' "$public_line" | awk 'NR==1 && $1=="ssh-rsa" && $2~/^AAAAB3NzaC1yc2E[A-Za-z0-9+\/=]+$/ && length($2)>=368 && length($2)<=800 {print $2}')
  [ -n "$pub" ] || fail '需要兼容的 RSA 公钥'
  printf '%s\n' "$pub" >>"$tmp/check"
@@ -57,7 +122,7 @@ awk 'seen[$0]++ {exit 1}' "$tmp/check" || fail '五项授权必须使用独立�
 (cd "$tmp/files" && tar -czf "$tmp/payload" peer paired.pub lights.pub wifi.pub view.pub change.pub snapshot lights wifi-info wifi-view wifi-change wifi-change.lua restore)
 digest=$(sha256sum "$tmp/payload" | cut -d' ' -f1)
 sed "s/@DIGEST@/$digest/g" "$tmp/template" > "$tmp/result"
-base64 < "$tmp/payload" >> "$tmp/result"
+encode < "$tmp/payload" >> "$tmp/result"
 [ "$(wc -c < "$tmp/result")" -le 100000 ] || fail '生成包过大'
 if [ "$mode" = --stdout ]; then cat "$tmp/result"; exit 0; fi
 if [ "$mode" = --init ]; then
