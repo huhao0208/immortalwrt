@@ -23,7 +23,16 @@ def exercise(run,directory):
   data=base64.b64encode(body.encode()).decode()
   return json.loads(run('sh '+directory+'/mock '+op+' '+data))
  def f(cmd):return run('cd '+directory+'/fixtures && '+cmd)
- f("echo '192.168.42.4 ssh-rsa demo' >known_hosts")
+ assert call('prepare',message)['state']=='invalid'
+ f('touch first-pair')
+ first=call('prepare',message)
+ assert first['state']=='checked'
+ f('test ! -e active && test ! -e previous')
+ assert call('confirm',first['id'])['state']=='paired'
+ f('test -s active && test ! -e previous && test ! -e first-pair')
+ assert call('confirm',first['id'])['state']=='expired'
+ assert call('prepare',message)['state']=='same'
+ f("mv active first-result; echo '192.168.42.4 ssh-rsa demo' >known_hosts")
  assert call('prepare','bad')['state']=='invalid'
  assert call('prepare',message.replace('42.2','43.2'))['state']=='address'
  for flag,reason in [('pending-check','pending'),('mismatch','neighbor'),('reject','unavailable')]:
@@ -46,3 +55,20 @@ def exercise(run,directory):
  assert call('confirm',b['id'])['state']=='expired'
  assert call('prepare',message)['state']=='same'
  print('PASS validation, pending, neighbor, identity, workflow, changed baseline, replay')
+
+if __name__ == '__main__':
+ import secrets, subprocess, shutil
+ directory='/tmp/yx-qa.'+secrets.token_hex(3)
+ tmp=Path(directory)
+ tmp.mkdir(mode=0o700)
+ try:
+  (tmp/'fixtures').mkdir()
+  script=mock(Path(__file__).parent,directory).decode()
+  script=script.replace('set -eu','set -eu\nflock() { :; }')
+  script=script.replace('cat /proc/sys/kernel/random/uuid', 'echo 12345678-1234-1234-1234-123456789abc')
+  script=script.replace('/proc/uptime',directory+'/clock')
+  (tmp/'clock').write_text('100.0 0\n')
+  (tmp/'mock').write_text(script)
+  exercise(lambda cmd:subprocess.check_output(['sh','-c',cmd]),directory)
+ finally:
+  shutil.rmtree(tmp)

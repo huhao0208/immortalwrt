@@ -8,7 +8,7 @@ unset SSH_AUTH_SOCK DISPLAY
 exec </dev/null
 reply() { printf '{"state":"%s"}\n' "$1"; exit 0; }
 cd /etc/yx-access || reply unpaired
-[ -s peer ] && [ -s known_hosts ] && [ -s wifi-key ] || reply unpaired
+[ -s wifi-key ] || reply unpaired
 exec 9>/var/run/yx-wifi-info.lock
 flock -n 9 || reply busy
 hosts=/etc/yx-access/known_hosts
@@ -16,6 +16,7 @@ if [ -s active ]; then
  hosts=/etc/yx-access/active
  read -r peer alg pub mac <active
 else
+ [ -s peer ] && [ -s known_hosts ] || reply unpaired
  read -r peer mac <peer
 fi
 observed=$(ip -4 neigh show "$peer" dev br-lan | awk '$2=="lladdr" && $NF=="REACHABLE" {print tolower($3)}')

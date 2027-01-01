@@ -18,8 +18,14 @@ exec 8>"$work/lock"
 flock -n 8 || reply busy
 tmp=$(mktemp -d "$work/try.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
+# Only an explicitly initialized, never-paired controller may start empty.
 current=known_hosts
-[ ! -s active ] || current=active
+if [ -s active ]; then
+ current=active
+elif [ -f first-pair ] && [ ! -e active ] && [ ! -e known_hosts ] && [ ! -e peer ]; then
+ current=first-pair
+fi
+[ -f "$current" ] || reply invalid
 baseline=$(sha256sum "$current"|cut -d' ' -f1)
 read -r now rest </proc/uptime
 now=${now%%.*}
@@ -43,8 +49,10 @@ last=${addr##*.}
 [ "${addr%.*}" = "${localip%.*}" ] && [ "$addr" != "$localip" ] && [ "$last" -ge 1 ] && [ "$last" -lt 255 ] || reply address
 case "$last" in 0*) reply address;; esac
 fp=$(printf %s "$pub" | openssl base64 -d -A | sha256sum | cut -d' ' -f1)
-read -r oldip oldalg oldkey rest <"$current"
-[ "$oldkey" != "$pub" ] || { [ "$oldip" != "$addr" ] || reply same; }
+if [ "$current" != first-pair ]; then
+ read -r oldip oldalg oldkey rest <"$current"
+ [ "$oldkey" != "$pub" ] || { [ "$oldip" != "$addr" ] || reply same; }
+fi
 [ ! -e pending-check ] || reply pending
 # Only contact the submitted LAN address after matching it to the local bridge.
 match_peer() {
@@ -85,8 +93,13 @@ for fd in 3 4 5 6 7;do flock -n "$fd" || reply busy;done
 rm -f /var/run/yx-access/success.v2 /var/run/yx-access/failed /var/run/yx-access/snapshot.v2
 read -r finish rest </proc/uptime
 [ "$((${finish%%.*}-start))" -lt 180 ] || reply expired
-cp "$current" previous.new || reply failed
-mv previous.new previous || reply failed
+if [ "$current" = first-pair ]; then
+ [ ! -e active ] && [ ! -e known_hosts ] && [ ! -e peer ] || reply expired
+else
+ cp "$current" previous.new || reply failed
+ mv previous.new previous || reply failed
+fi
 cp "$tmp/host" active.new || reply failed
 mv active.new active || reply failed
+if [ "$current" = first-pair ]; then rm -f first-pair; fi
 reply paired

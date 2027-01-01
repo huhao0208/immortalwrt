@@ -1,0 +1,82 @@
+#!/bin/sh
+# Run the assembled tool on the owner’s Yunxing only. Never archive the identity directory.
+set -eu
+umask 077
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH LC_ALL=C
+unset SSH_AUTH_SOCK DISPLAY
+fail() { echo "$1" >&2; exit 1; }
+mode=${1:-generate}
+[ "$#" -le 1 ] || fail '不接受路径参数'
+case "$mode" in generate|--init|--stdout) ;; *) fail '仅支持无参数、--init 或 --stdout';; esac
+[ "$(id -u)" = 0 ] && [ "$(cat /tmp/sysinfo/board_name)" = zte,zx279133-sr1010 ] || fail '仅限云星 SR1010 管理员'
+for cmd in ssh-keygen awk sed grep tar gzip sha256sum base64 ip mktemp flock cmp; do
+ command -v "$cmd" >/dev/null || fail "缺少 $cmd"
+done
+d=/etc/yx-access
+[ ! -L "$d" ] || fail '身份目录异常'
+exec 8>/var/run/yx-generate.lock
+flock -n 8 || fail '正在生成，请稍后重试'
+tmp=$(mktemp -d /tmp/yx-generate.XXXXXX)
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
+sed '1,/^__SOURCE__$/d' "$0" | base64 -d > "$tmp/source"
+[ "$(sha256sum "$tmp/source" | cut -d' ' -f1)" = '@SOURCE_SHA@' ] || fail '工具内容损坏'
+tar -xzf "$tmp/source" -C "$tmp"
+ip4=$(ip -4 addr show dev br-lan | awk '$1=="inet" && $2~/\/24$/ {sub(/\/.*/,"",$2);print $2}')
+mac=$(cat /sys/class/net/br-lan/address)
+printf '%s\n' "$ip4" | awk -F. 'NF==4 && $1==192 && $2==168 && $3~/^[0-9]+$/ && $3<256 && $4~/^[0-9]+$/ && $4>0 && $4<255 {ok=1} END{exit !(ok && NR==1)}' || fail '需要唯一的 192.168.x.x/24 管理地址'
+[ "$mac" != 00:00:00:00:00:00 ] && [ "${#mac}" = 17 ] && printf '%s\n' "$mac" | grep -Eq '^[0-9a-f][02468ace](:[0-9a-f]{2}){5}$' || fail '网桥地址异常'
+printf '%s %s\n' "$ip4" "$mac" > "$tmp/files/peer"
+keys='key lights-key wifi-key view-key change-key'
+if [ "$mode" = --init ]; then
+ [ ! -e "$d" ] || fail '已有身份目录，拒绝初始化。已有组件请直接无参数运行'
+ mkdir "$tmp/keys"
+ for k in $keys; do
+  ssh-keygen -q -t rsa -b 3072 -N '' -C "yx-$k" -f "$tmp/keys/$k" </dev/null
+ done
+ identity=$tmp/keys
+else
+ identity=$d
+fi
+public() {
+ key=$identity/$1
+ [ -f "$key" ] && [ ! -L "$key" ] || fail "缺少独立身份 $1，已停止"
+ public_line=$(ssh-keygen -y -P '' -f "$key" </dev/null) || fail "无法获取 $1 公钥"
+ pub=$(printf '%s\n' "$public_line" | awk 'NR==1 && $1=="ssh-rsa" && $2~/^AAAAB3NzaC1yc2E[A-Za-z0-9+\/=]+$/ && length($2)>=368 && length($2)<=800 {print $2}')
+ [ -n "$pub" ] || fail '需要兼容的 RSA 公钥'
+ printf '%s\n' "$pub" >>"$tmp/check"
+ printf 'command="/data/yx-access/%s",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-rsa %s %s\n' "$3" "$pub" "$4" > "$tmp/files/$2.pub"
+}
+public key paired snapshot yx-access
+public lights-key lights lights yx-lights
+public wifi-key wifi wifi-info yx-wifi-info
+public view-key view wifi-view yx-wifi-view
+public change-key change wifi-change yx-wifi-change
+awk 'seen[$0]++ {exit 1}' "$tmp/check" || fail '五项授权必须使用独立身份'
+(cd "$tmp/files" && tar -czf "$tmp/payload" peer paired.pub lights.pub wifi.pub view.pub change.pub snapshot lights wifi-info wifi-view wifi-change wifi-change.lua restore)
+digest=$(sha256sum "$tmp/payload" | cut -d' ' -f1)
+sed "s/@DIGEST@/$digest/g" "$tmp/template" > "$tmp/result"
+base64 < "$tmp/payload" >> "$tmp/result"
+[ "$(wc -c < "$tmp/result")" -le 100000 ] || fail '生成包过大'
+if [ "$mode" = --stdout ]; then cat "$tmp/result"; exit 0; fi
+if [ "$mode" = --init ]; then
+ # No private key is ever copied to the public payload. Do not replace an existing directory.
+ mkdir -m 700 "$d" || fail '身份目录已存在'
+ rollback_init() {
+  for k in $keys; do
+   if [ ! -L "$d/$k" ] && cmp -s "$identity/$k" "$d/$k"; then rm -f "$d/$k"; fi
+  done
+  rmdir "$d" 2>/dev/null || :
+ }
+ trap 'rollback_init; rm -rf "$tmp"' EXIT
+ for k in $keys; do cp "$identity/$k" "$d/$k"; done
+ touch "$d/first-pair"
+ trap 'rm -rf "$tmp"' EXIT
+fi
+out=$(mktemp /tmp/xiaomi-rd08.XXXXXX)
+cp "$tmp/result" "$out"
+echo '已生成专属脚本，请保密。复制到小米时命名为 xiaomi-rd08.sh。'
+sha256sum "$out"
+exit 0
+__SOURCE__

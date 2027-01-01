@@ -1,5 +1,7 @@
 # 云星 Max 轻量主题 2.4.6
 
+[小米授权生成器](downloads/generate-xiaomi.sh) · [生成与配对指南](sr1010-access/GENERATOR.md)
+
 [下载主题包](downloads/yunxing-lite-2.4.6.tar.gz) · [SHA-256 校验文件](downloads/yunxing-lite-2.4.6.sha256) · [安装和回退](yunxing-lite/README.md)
 
 适用于中兴 SR1010 的 ImmortalWrt 25.12.1、LuCI 26.187.07797~ed7692c 和 Bootstrap。此目录独立维护，不改变固件编译时选用的[默认主题](../package/utils/luci-theme-yunxing/README.md)。
@@ -28,6 +30,6 @@ for name in test test_cache test_install test_lights; do
 done
 ```
 
-`test_change.py` 和 `test_pair.py` 供隔离测试环境生成用例，单独运行不会验证实机。以上检查不包含无线重载、断电和刷机。
+`test_change.py` 供隔离环境生成用例，`test_pair.py` 使用模拟设备核验首次配对和换机。以上检查不包含无线重载、断电和刷机。
 
 使用 Python 3.9 或更新版本运行 `python3 maintenance/pack-theme.py`，按源码清单重新生成压缩包和校验文件。

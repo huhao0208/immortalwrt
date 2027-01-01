@@ -1,5 +1,5 @@
 import { connect } from 'ubus';
-import { popen, readfile } from 'fs';
+import { popen, readfile, stat } from 'fs';
 
 // Only a fixed operation and bounded base64 JSON reach the transaction helper.
 return {
@@ -20,8 +20,16 @@ return {
   const op = http.formvalue('op');
   const body = http.formvalue('body');
   if (op=='installer') {
-   const script=readfile('/etc/yx-access/xiaomi-rd08.sh');
-   if (!script) { http.status(503,'Unavailable');return; }
+   let script;
+   // The browser cannot select a file, arguments or the initialization mode.
+   if (stat('/usr/libexec/yx-generate')) {
+    const builder=popen('/usr/libexec/yx-generate --stdout 2>/dev/null','r');
+    script=builder?.read('all');
+    if (builder?.close()!=0) script=null;
+   } else {
+    script=readfile('/etc/yx-access/xiaomi-rd08.sh');
+   }
+   if (!script || length(script)>100000 || index(script,'#!/bin/sh')!=0) { http.status(503,'Unavailable');return; }
    http.header('Content-Disposition','attachment; filename="xiaomi-rd08.sh"');
    http.prepare_content('application/octet-stream');
    http.write(script);
